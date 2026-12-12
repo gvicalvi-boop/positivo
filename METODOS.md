@@ -84,3 +84,14 @@ APK (`c.addInfraredStudy`, `com.thingclips.sdk.optimus.infrared`), é:
 - Só leitura de status é segura. Desbloquear/tancar/criar senha remotamente foi
   recusado. Bateria estava baixa em dez/2026. Ver `metodos/lock-info.js`,
   `metodos/lock-schema.js`.
+## 7. Sensor de presença em controle de biblioteca ("Ar Condicionado quarto")
+
+- Controles de biblioteca (ex: "Ar Condicionado quarto", Fujitsu brandId 487 da base da Tuya) não guardam os códigos no `learn.get` (retorna 0 botões — normal); os códigos vivem no `keydata.get`.
+- Decodificação do `dps['4']` dos botões de quadro de 16 bytes: vem como `"01%&"` + 36 hex + `"@^"`. Inverta os bits de cada byte do hex para recuperar o quadro Fujitsu de 16 bytes (assinatura `14 63 00 10 10 fe`); valide o checksum (byte 15). Byte 14 bit 0 = sensor (0x20 desligado, 0x21 ligado).
+- Resultado em 2026-12-12 ("Ar Condicionado quarto", 175 botões): 174 botões de quadro com sensor DESLIGADO, 0 ligado, 0 checksum inválido. "power off" usa outro formato (comando curto TurnOff, sem bit de sensor).
+- Ver `metodos/check-sensor-library.js` (decodifica do backup JSON) e `metodos/inspect-keydata.js` (inspeciona o `keydata.get` bruto).
+
+## 8. Limite diário da API móvel da Tuya
+
+- Em 2026-12-12 o `tuya.m.infrared.keydata.get` bateu `30501: day call limit` — a API móvel tem cota diária por ação. As outras chamadas (`record.get`, listar remotos, mandar comando) continuaram funcionando no mesmo dia.
+- Quando bater o limite, **não tente de novo em loop**: decodifique do backup JSON (ver seção 7) e deixe a chamada para o dia seguinte. O limite parece zerar à meia-noite (fuso do servidor desconhecido).
