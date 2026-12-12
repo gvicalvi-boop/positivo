@@ -81,9 +81,14 @@ APK (`c.addInfraredStudy`, `com.thingclips.sdk.optimus.infrared`), é:
 
 ## 6. Fechadura
 
-- Só leitura de status é segura. Desbloquear/tancar/criar senha remotamente foi
-  recusado. Bateria estava baixa em dez/2026. Ver `metodos/lock-info.js`,
-  `metodos/lock-schema.js`.
+- Desbloqueio remoto agora existe no repo: `lib/lock.js` + `metodos/lock-unlock.js`, adicionados pelo Gabriel via Devin em dez/2026 (commit `11838105`).
+- Como funciona (engenharia reversa do APK, `SmartLockBasicTuya.java`): a fechadura só destranca quando há um pedido pendente acionado no teclado (DP9 começa a contar). O fluxo espera o pedido (DP9 > 0), confirma com `tuya.m.device.lock.remote.unlock` v2.0 `{devId, open:false, confirm:true}` e confirma a abertura observando a DP18 ir para `open`.
+- Pré-requisito (uma vez só): prop `UNLOCK_PHONE_REMOTE=true` — `metodos/lock-unlock.js --enable` (usa `thing.m.device.props.save` + `fetch`). Sem isso a API aceita o unlock, mas a fechadura rejeita (3 bips).
+- Uso: `node metodos/lock-unlock.js [--enable] [--status] [--timeout SEG]` (padrão 240s esperando o pedido no teclado). `--status` só mostra o status e sai.
+- Status: porta DP18, bateria DP11/DP12, alarme DP8, pedido DP9, unlock via app DP15, trava reversa DP13, anti-lock DP21. Ver `metodos/lock-info.js`, `metodos/lock-schema.js`.
+- Histórico: em dez/2026 os testes ao vivo de destravar/travar/criar senha remotamente tinham sido recusados — isso fica como histórico, não como limitação atual do código.
+- Bateria estava baixa em dez/2026 — vale checar/trocar.
+- Não há no repo trava remota (trancar) nem criação de senha remota — só o destrancar via pedido no teclado.
 ## 7. Sensor de presença em controle de biblioteca ("Ar Condicionado quarto")
 
 - Controles de biblioteca (ex: "Ar Condicionado quarto", Fujitsu brandId 487 da base da Tuya) não guardam os códigos no `learn.get` (retorna 0 botões — normal); os códigos vivem no `keydata.get`.
