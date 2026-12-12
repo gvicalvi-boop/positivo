@@ -31,6 +31,8 @@ APK (`c.addInfraredStudy`, `com.thingclips.sdk.optimus.infrared`), é:
   uma string JSON `{"id":...,"fid":...,"pulse":"<hex>","fname":...,"fkey":...}`.
 - **Só atualiza botão existente. Não adiciona botão em remoto vazio**
   (retorna `40002: service exception`). Ver `metodos/restore-original.js`.
+- Exceção: **adiciona botão em remoto NÃO vazio** se o `id` seguir o padrão
+  sequencial do servidor (máx. existente + 1) — ver seção 9 (Gree).
 - Usado para corrigir botões no lugar. Ver `metodos/fix-sensor-remote.js`.
 
 ## 3. Quadro Fujitsu (16 bytes) e sensor de presença
@@ -100,3 +102,12 @@ APK (`c.addInfraredStudy`, `com.thingclips.sdk.optimus.infrared`), é:
 
 - Em 2026-12-12 o `tuya.m.infrared.keydata.get` bateu `30501: day call limit` — a API móvel tem cota diária por ação. As outras chamadas (`record.get`, listar remotos, mandar comando) continuaram funcionando no mesmo dia.
 - Quando bater o limite, **não tente de novo em loop**: decodifique do backup JSON (ver seção 7) e deixe a chamada para o dia seguinte. O limite parece zerar à meia-noite (fuso do servidor desconhecido).
+
+## 9. Gree (frame de 8 bytes) — botão power off e aleta
+
+- Protocolo Gree decodificado (validado contra IRremoteESP8266 `ir_Gree.h` e o checksum Kelvinator, 13/14 botões com checksum válido): frame de **8 bytes**, LSB-first por byte, 3 repetições com gap; byte 0 = modo/power (bit 3)/fan/swing-auto (bit 6); byte 1 = temperatura−16; byte 2 = turbo/luz/power2 (bit 6); byte 4 = swing vertical; byte 7 = checksum no nibble alto (`soma = 10 + nibbles baixos dos bytes 0–3 + nibbles altos dos bytes 4–6`, mod 16). Power off = limpar os dois bits de power (byte 0 bit 3 e byte 2 bit 6).
+- `learn.save` **ADICIONA botão num remoto NÃO vazio**, desde que o `id` siga o padrão sequencial do servidor (máx. existente + 1; no caso foi 27773848). Com `id` aleatório (`Date.now()`) falha com `40002` — igual ao caso do remoto vazio. Ver seção 2.
+- Tarefas feitas em 2026-12-12 no DIY gree (gateway escritório, devId `eb520195b854d6702curwq`): botão "power off" criado a partir do F22 (frio 22 °C), keyId 22, verificado byte-idêntico ao vivo; "turbo quente" e "q 25" com os bits de swing limpos (SwingAuto e SwingV 1→0), checksum inalterado porque esses bits não entram na soma, verificados relendo o `learn.get`.
+- Ressalva pré-existente: o botão f21 tem captura suspeita (1688 caracteres vs 1680 dos demais, checksum inválido na rep0) e não foi mexido.
+- Backups: `backups/gree-botoes-completo.json` (15 botões, estado atual), `backups/gree-botoes-antes-mudancas.json` (14 botões, antes das mudanças), `backups/gree-power-off-pulse.hex`, `backups/gree-turbo-quente-sem-aleta-pulse.hex`, `backups/gree-q-25-sem-aleta-pulse.hex`.
+- Scripts: `metodos/build-gree-pulses.js` (constrói os pulsos corrigidos; a decodificação do frame Gree vive aqui e em `fix-gree-swing.js`), `metodos/add-power-off.js`, `metodos/fix-gree-swing.js`, `metodos/dump-raw-gree.js`.
