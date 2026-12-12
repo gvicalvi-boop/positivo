@@ -17,10 +17,12 @@ const {
   getSession,
   listDevices,
   getGateway,
+  listAllRemotes,
   listRemotes,
   getIrButtons,
   sendIrButton,
   getDeviceStatus,
+  findRemote: findRemoteMulti,
 } = require('./lib/positivo-client');
 const { getLocalStatus } = require('./lib/local-device');
 
@@ -53,34 +55,22 @@ async function cmdList(sid) {
 
 async function cmdRemotes(sid) {
   const devices = await listDevices(sid);
-  const gw = getGateway(devices);
-  if (!gw) throw new Error('Gateway PCUIRN não encontrado');
+  const grouped = await listAllRemotes(sid, devices);
+  if (!grouped.length) throw new Error('Gateway PCUIRN não encontrado');
 
-  const remotes = await listRemotes(sid, gw.deviceId);
-  console.log(`\n🎛️  Gateway: ${gw.name} (${gw.deviceId})\n`);
-  for (const r of remotes) {
-    console.log(`  📺 ${r.name || r.devId}`);
-    console.log(`     id: ${r.devId}  product: ${r.productId || '?'}`);
+  for (const { gateway: gw, remotes } of grouped) {
+    console.log(`\n🎛️  Gateway: ${gw.name} (${gw.deviceId}) online: ${gw.online}\n`);
+    for (const r of remotes) {
+      console.log(`  📺 ${r.name || r.devId}`);
+      console.log(`     id: ${r.devId}  product: ${r.productId || '?'}`);
+    }
   }
   console.log('');
 }
 
 async function findRemote(sid, name) {
-  const devices = await listDevices(sid);
-  const gw = getGateway(devices);
-  if (!gw) throw new Error('Gateway não encontrado');
-
-  const remotes = await listRemotes(sid, gw.deviceId);
-  const remote = remotes.find(
-    (r) =>
-      (r.name || '').toLowerCase().includes(name.toLowerCase()) ||
-      r.devId === name
-  );
-  if (!remote) {
-    const names = remotes.map((r) => r.name || r.devId).join(', ');
-    throw new Error(`Remoto "${name}" não encontrado. Disponíveis: ${names}`);
-  }
-  return { gw, remote };
+  const { gateway, remote } = await findRemoteMulti(sid, name);
+  return { gw: gateway, remote };
 }
 
 async function cmdButtons(sid, remoteName) {

@@ -1,0 +1,86 @@
+# Métodos aprendidos — Positivo Casa Inteligente (API não oficial)
+
+Tudo aqui foi descoberto na prática em dez/2026, com o app Positivo 6.2.0 e a
+API móvel da Tuya em `https://a1.tuyaus.com/api.json`. Os scripts em `metodos/`
+rodam com Node a partir da raiz do projeto (ao lado de `lib/`); precisam da
+sessão em `storage/session.json` e de `POSITIVO_EMAIL` / `POSITIVO_PASSWORD`
+(qualquer valor serve com a sessão válida — a senha real só é usada se a
+sessão expirar). Backups dos botões em `backups/`.
+
+## 1. Criar uma cópia real de um remoto DIY (`data.bind`)
+
+Criar remoto DIY **não** usa `learn.save` (foram 40+ formatos testados, todos
+rejeitados com `REMOTE_API_PARAM_ALL_INPUT_LOSS`). O método real, achado no
+APK (`c.addInfraredStudy`, `com.thingclips.sdk.optimus.infrared`), é:
+
+- Ação: `tuya.m.infrared.data.bind` v1.0, postData `{gwId, vender:"3", productId, irDataJSON}`
+- `irDataJSON` é uma **string** JSON:
+  `{"brandId":0,"brandName":"","cityId":0,"devName":"<nome>","devTypeId":999,"productId":"<mesmo>","remoteId":<timestamp em segundos>,"remoteName":"<nome>","spId":0,"type":1,"rid":<mesmo timestamp>,"keys":[{"id":<id do botão>,"fid":<keyId>,"pulse":"<compressPulse hex>","fname":"<keyName>","fkey":"<key>"},...]}`
+- `productId` para DIY: `X54enXVZyZCvH0Ar`. `remoteId`/`rid` = timestamp atual em segundos.
+- **Nunca reutilize os ids (`id`/`fid`/`fkey`) do remoto original**: a primeira
+  cópia reutilizou e o original foi esvaziado (0 botões) e a cópia sumiu.
+  Use ids novos (`id = Date.now()+i`, `fid = i+1`, `fkey = timestamp string`).
+- Ver `clone-remote.js` (na raiz, branch multi-gateway) e
+  `metodos/clone-remote2.js`; `metodos/bind-from-backup.js` não está aqui —
+  está na raiz do branch multi-gateway.
+
+## 2. Atualizar um botão num remoto existente (`learn.save`)
+
+- Ação: `tuya.m.infrared.learn.save` v1.0, postData
+  `{gwId, learningKeyJSON, subDevId, vender:"3"}`, onde `learningKeyJSON` é
+  uma string JSON `{"id":...,"fid":...,"pulse":"<hex>","fname":...,"fkey":...}`.
+- **Só atualiza botão existente. Não adiciona botão em remoto vazio**
+  (retorna `40002: service exception`). Ver `metodos/restore-original.js`.
+- Usado para corrigir botões no lugar. Ver `metodos/fix-sensor-remote.js`.
+
+## 3. Quadro Fujitsu (16 bytes) e sensor de presença
+
+- `compressPulse` hex = durações uint16 little-endian em µs, alternando
+  mark/space, começando com header mark ~3313 + space ~1637; cada bit = mark
+  ~446 + space ~1229 (bit 1) ou ~410 (bit 0), limiar 700. Bits LSB-first por byte.
+- Quadro de 16 bytes: byte 9 = modo (0 auto, 1 frio, 2 dry, 3 ventilar,
+  4 quente), byte 10 nibble baixo = ventilador (0 auto, 1 quiet, 2 baixo,
+  3 médio, 4 alto), **byte 14 bit 0 = sensor de presença** (1 ligado, 0 desligado),
+  byte 15 = checksum `(256 - (soma(bytes 7..14) % 256)) % 256`.
+- Botões curtos (7 bytes): poderoso `...39`, Desligar `...02` — sem bit de sensor.
+- Séries de botões: `af`=auto+quiet, `aq`=auto+**alto**, `am`=auto+baixo,
+  `ab`=auto+médio, `F`=frio+auto, `Fq`=frio+alto, `Q`=quente+auto,
+  `Mf`=frio+quiet, `Mq`=quente+quiet, `auto`=auto+auto.
+- Cuidado: o `dps['7']` base64 dos backups passa por um round-trip BigInt em
+  `parseIrButtons` e **perde zeros à esquerda** em alguns pulsos. Para cirurgia
+  no quadro ou novo bind, use o `compressPulse` hex fresco do `learn.get`, ou
+  o arquivo `backups/fujitsu-quarto-botoes-sensor-off.json` (sem perda).
+- Ver `metodos/decode-frame.js`, `check-sensor-remote.js`, `fix-sensor-remote.js`.
+
+## 4. Cenas e automações (`linkage`)
+
+- Listar: `thing.m.linkage.rule.simple.query` com **`gid` na query** (não no
+  postData — no postData retorna vazio). Casas: CasaGL gid 34967370 (103 regras).
+- Detalhe: `thing.m.linkage.rule.detail.find`, postData `{ruleId}` + `{gid}` na query.
+- Salvar/editar: `thing.m.linkage.rule.save` **v5.0**, postData
+  `{ruleExpr: <objeto da regra>}` + `{gid, v:'5.0'}` na query. v1.0 dá
+  `REMOTE_API_PARAM_ALL_INPUT_LOSS` em qualquer formato. (Achado no APK:
+  `SceneBusiness.saveScene` + `SceneAtopUrlConfig.saveScene`.)
+- Executar cena: `thing.m.linkage.rule.trigger` v1.0, postData `{ruleId}` + `{gid}` na query.
+- Ação IR numa cena: `actionExecutor:"irIssueVii"`, `entityId` = devId do remoto,
+  `executorProperty: {"1":"study_key","3":"","7":"<pulso base64>","10":300,"13":3}`,
+  `extraProperty: {devTypeId:"999", gwId, keyId, keyName, remoteId, vender:"3"}`,
+  `actionDisplayNew: {<keyId>: [<nome do botão>, ""]}`, `pid:"X54enXVZyZCvH0Ar"`.
+- **Apagar um remoto apaga as ações IR das cenas que o usavam** (a casca da cena
+  fica, sem ação). Antes de apagar um remoto, anote as cenas. Ações de atraso e
+  notificação sobrevivem.
+- Ver `metodos/list-rules.js`, `rebuild-scene.js`, `rebuild-all.js`,
+  `scan-scene-sensor.js`.
+
+## 5. Clean / Filter Clean não funciona por quadro
+
+- Ativar o bit clean (byte 9 bit 3) no quadro de estado não liga a limpeza do
+  filtro, com o ar ligado ou desligado (testado 2x). O filtro limpa sozinho a
+  cada 40h de uso. O caminho é aprender o botão FILTER CLEAN do controle físico.
+- Ver `metodos/send-clean.js`, `send-clean-off.js` (tentativas que não funcionaram).
+
+## 6. Fechadura
+
+- Só leitura de status é segura. Desbloquear/tancar/criar senha remotamente foi
+  recusado. Bateria estava baixa em dez/2026. Ver `metodos/lock-info.js`,
+  `metodos/lock-schema.js`.

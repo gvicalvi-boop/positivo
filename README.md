@@ -22,6 +22,7 @@ The device is a Tuya-based IR blaster. This project reverse-engineers the **Posi
 | Device discovery | Positivo API / UDP scan | `positivo.js`, `discover.js` |
 | Local LAN control | TuyAPI | Optional; only one client at a time |
 | Cursor / Claude chat control | MCP server | `mcp/server.js` |
+| Multi-gateway | Cloud IR | Remotes are searched across **all** Smart Controle Universal gateways in the account, not just the first one. `GET /api/remotes` returns remotes grouped by gateway. If a remote name matches more than one gateway, the API asks for the full remote name instead of silently using the first match. Button names are matched ignoring case and extra spaces. |
 
 ---
 
