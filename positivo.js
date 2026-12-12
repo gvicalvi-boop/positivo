@@ -22,13 +22,26 @@ const SECRET_KEY = 'A_9v5dh8yngmhtxdjen7t7qqx5ggmdf5su_w7vm9gr7meys387fpj7y7yrvx
 const ENDPOINT = 'https://a1.tuyaus.com/api.json';
 const DEVICE_ID = '5fe5abb36728cce7b9cd2185625edccbd6d9bd787e40';
 
-const email = (process.env.POSITIVO_EMAIL || '').trim().toLowerCase();
-const password = process.env.POSITIVO_PASSWORD || '';
+const CREDENTIALS_FILE = path.join(__dirname, 'storage/credentials.json');
+
+function loadCredentialsFile() {
+  try {
+    if (!fs.existsSync(CREDENTIALS_FILE)) return {};
+    return JSON.parse(fs.readFileSync(CREDENTIALS_FILE, 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+const credsFile = loadCredentialsFile();
+const email = (process.env.POSITIVO_EMAIL || credsFile.email || '').trim().toLowerCase();
+const password = process.env.POSITIVO_PASSWORD || credsFile.password || '';
 
 if (!email || !password) {
   console.error('\n❌ Coloque no .env:\n');
   console.error('   POSITIVO_EMAIL=email_do_app_positivo');
   console.error('   POSITIVO_PASSWORD=senha_do_app\n');
+  console.error('   (ou em storage/credentials.json: {"email": "...", "password": "..."})\n');
   process.exit(1);
 }
 

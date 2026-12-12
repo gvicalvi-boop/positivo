@@ -186,3 +186,9 @@ button.apply:disabled { opacity: 0.6; }
 }
 
 .loading { text-align: center; padding: 3rem; color: #8b98a5; }
+
+.lock-status { text-align: left; margin-bottom: 0.75rem; }
+.lock-status p { margin: 0.35rem 0; font-size: 0.9rem; color: #c9d1d9; }
+.lock-status strong { color: #fff; }
+.lock-status .warn, .warn { color: #f4a261; }
+.hint { font-size: 0.75rem; color: #8b98a5; margin-top: 0.75rem; line-height: 1.4; }

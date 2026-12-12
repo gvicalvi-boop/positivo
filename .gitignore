@@ -11,3 +11,4 @@ devices.json
 coverage/
 .idea/
 .vscode/
+*.apk

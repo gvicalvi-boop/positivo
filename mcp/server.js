@@ -79,6 +79,79 @@ tool(
   }
 );
 
+// ── Fechadura ───────────────────────────────────
+tool('lock_status', 'Status da fechadura: porta, bateria e alarmes', {}, () => service.getLockStatus());
+
+tool(
+  'lock_unlock',
+  'Destranca a fechadura. Requer que alguém acione o pedido de abertura remota no teclado físico — a ferramenta espera por ele até o timeout.',
+  {
+    timeout: z.number().min(5).max(600).default(240).describe('Segundos esperando o pedido no teclado'),
+  },
+  ({ timeout }) =>
+    service.unlockLock(timeout * 1000).then((r) =>
+      r.opened
+        ? 'Fechadura destrancada!'
+        : r.countdown
+          ? 'Comando aceito, mas a porta não reportou "open" — verifique fisicamente'
+          : 'Nenhum pedido de abertura acionado no teclado dentro do tempo'
+    )
+);
+
+// ── Cenas ───────────────────────────────────────
+tool('list_scenes', 'Lista as cenas/automações da casa', {}, () =>
+  service.getScenes().then((scenes) => scenes.map((s) => `- ${s.name} (${s.location})`).join('\n'))
+);
+
+tool(
+  'scene_run',
+  'Dispara uma cena/automação pelo nome (ex.: "sala frio 23")',
+  { name: z.string().describe('Nome da cena') },
+  ({ name }) => service.runScene(name).then((s) => `Cena "${s.name}" disparada`)
+);
+
+// ── Devices (luzes, interruptores, tomadas) ─────
+tool('device_list', 'Lista devices controláveis (lâmpadas, interruptores, tomadas) com capacidades', {}, () =>
+  service.getSmartDevices().then((list) =>
+    list
+      .map((d) => {
+        const c = d.capabilities;
+        const extras = [
+          c.switches > 1 ? `${c.switches} canais` : '',
+          c.bright ? 'brilho' : '',
+          c.temp ? 'temp.cor' : '',
+          c.color ? 'RGB' : '',
+          c.energy ? 'energia' : '',
+        ].filter(Boolean).join(', ');
+        return `- ${d.name} [${d.category}] ${d.online ? 'online' : 'OFFLINE'}${extras ? ' | ' + extras : ''}`;
+      })
+      .join('\n')
+  )
+);
+
+tool(
+  'device_control',
+  'Controla um device pelo nome: liga/desliga, brilho, temperatura de cor, RGB, canal',
+  {
+    name: z.string().describe('Nome do device (ex.: "Luz quarto")'),
+    on: z.boolean().optional().describe('Ligar/desligar'),
+    channel: z.number().min(1).max(3).optional().describe('Canal do interruptor (default 1)'),
+    bright: z.number().min(10).max(1000).optional().describe('Brilho 10-1000'),
+    temp: z.number().min(0).max(1000).optional().describe('Temperatura de cor 0-1000'),
+    color: z.object({ h: z.number().min(0).max(360), s: z.number().min(0).max(1000), v: z.number().min(0).max(1000) }).optional().describe('Cor HSV'),
+    countdown: z.number().min(0).optional().describe('Desligar em N segundos'),
+  },
+  ({ name, ...cmd }) =>
+    service.controlDevice(name, cmd).then((r) => `${r.device}: enviado ${JSON.stringify(r.sent)}`)
+);
+
+tool(
+  'device_status',
+  'Status de um device: estado dos switches, brilho, consumo de energia',
+  { name: z.string().describe('Nome do device') },
+  ({ name }) => service.getSmartDeviceStatus(name)
+);
+
 // ── Info ────────────────────────────────────────
 tool('list_commands', 'Lista comandos disponíveis de TV e Ar', {}, () => {
   const tv = catalog.tv.commands.map((c) => `tv: ${c.id} (${c.label})`).join('\n');

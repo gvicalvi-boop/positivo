@@ -80,6 +80,74 @@ app.post('/api/ir/send', async (req, res) => {
   }
 });
 
+app.get('/api/lock/status', async (req, res) => {
+  try {
+    const status = await service.getLockStatus();
+    res.json({ success: true, ...status });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/lock/unlock', async (req, res) => {
+  try {
+    const timeoutMs = Math.min(Number(req.body?.timeout) * 1000 || 240000, 600000);
+    const result = await service.unlockLock(timeoutMs);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/scenes', async (req, res) => {
+  try {
+    const scenes = await service.getScenes();
+    res.json({ success: true, scenes });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/scenes/run', async (req, res) => {
+  try {
+    const { name } = req.body;
+    if (!name) return res.status(400).json({ success: false, error: 'name obrigatório' });
+    const scene = await service.runScene(name);
+    res.json({ success: true, scene: scene.name, ruleId: scene.ruleId });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/smart-devices', async (req, res) => {
+  try {
+    const devices = await service.getSmartDevices();
+    res.json({ success: true, devices });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/smart-devices/:name/status', async (req, res) => {
+  try {
+    const status = await service.getSmartDeviceStatus(decodeURIComponent(req.params.name));
+    res.json({ success: true, ...status });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/device/control', async (req, res) => {
+  try {
+    const { name, ...cmd } = req.body;
+    if (!name) return res.status(400).json({ success: false, error: 'name obrigatório' });
+    const result = await service.controlDevice(name, cmd);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/local/status', async (req, res) => {
   try {
     const data = await service.getLocalStatus();
