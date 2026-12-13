@@ -366,3 +366,5 @@ button.link.danger { color: #f85149; }
 .scene-actions li { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
 .scene-actions li span { flex: 1; }
 .scene-add { display: flex; gap: 0.8rem; margin: 0.3rem 0 0.2rem; }
+.vac-rooms li { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.vac-rooms li span:first-child { flex: 1; }

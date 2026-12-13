@@ -160,7 +160,16 @@ def cmd_status(d):
     out = {n: (r.get('value') if r.get('code')==0 else None) for (n,_,_), r in zip(props, res)}
     out['src'] = out_src
     out['statusLabel'] = STATUS_LABELS.get(out.get('status'))
-    out['chargingLabel'] = CHARGE_LABELS.get(out.get('charging'))
+    # Prop 3.2 (charging) fica presa em 1 neste firmware — até varrendo ela
+    # reporta "Charging". O estado real de carga sai do status (2.1):
+    # 2 Charging, 3 BreakCharging, 8 Charged.
+    out['docked'] = out.get('status') in (2, 3, 8)
+    if out.get('status') == 8:
+        out['chargingLabel'] = 'Charged'
+    elif out.get('status') in (2, 3):
+        out['chargingLabel'] = 'Charging'
+    else:
+        out['chargingLabel'] = 'Not Charging'
     out['suctionLabel'] = SUCTION_LABELS.get(out.get('suction'))
     out['modeLabel'] = MODE_LABELS.get(out.get('mode'))
     out['sweepMopTypeLabel'] = SWEEP_MOP_LABELS.get(out.get('sweepMopType'))
@@ -230,15 +239,17 @@ def cmd_map(d, png_path):
     try:
         cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   '..', 'storage', 'vacuum-map-grid.json')
-        sub_rooms = []
+        sub_rooms, name_ovr = [], {}
         try:
-            sub_rooms = json.load(open(cache_path)).get('subRooms') or []
+            old = json.load(open(cache_path))
+            sub_rooms = old.get('subRooms') or []
+            name_ovr = old.get('nameOverrides') or {}
         except Exception:
             pass
         json.dump({'mapId': m['map_id'], 'width': m['width'], 'height': m['height'],
                    'resolution': m['resolution'], 'origin': [m['origin_x'], m['origin_y']],
                    'dock': [m['pile_x'], m['pile_y']], 'rooms': rooms,
-                   'subRooms': sub_rooms,
+                   'subRooms': sub_rooms, 'nameOverrides': name_ovr,
                    'grid': base64.b64encode(grid).decode()},
                   open(cache_path, 'w'))
     except Exception:

@@ -519,7 +519,7 @@ export default function App() {
             {vacWhere?.room && <span>📍 {vacWhere.room}</span>}
             {vac && (
               <span className={vac.battery < 20 ? 'warn' : ''}>
-                🔋 {vac.battery}%{vac.chargingLabel === 'Charging' ? ' ⚡' : ''}
+                🔋 {vac.battery}%{vac.chargingLabel === 'Charging' ? ' ⚡' : vac.chargingLabel === 'Charged' ? ' 🔌' : ''}
               </span>
             )}
             <button type="button" className="vac-refresh" disabled={!!sending} onClick={async () => {
@@ -676,7 +676,28 @@ export default function App() {
             <legend>Cômodos mapeados ({vacRooms.length})</legend>
             <ul className="vac-rooms">
               {vacRooms.map((r) => (
-                <li key={r.id}>Cômodo {r.id}{r.room_name ? ` — ${r.room_name}` : ''} · sucção {r.fan_level} · água {r.water_level}</li>
+                <li key={r.id}>
+                  <span>Cômodo {r.id}{r.room_name ? ` — ${r.room_name}` : ''} · sucção {r.fan_level} · água {r.water_level}</span>
+                  <span>
+                    <button type="button" className="link" title="Limpar este cômodo" disabled={!!sending}
+                      onClick={async () => {
+                        setSending(`vac-cleanroom-${r.id}`); setMsg('');
+                        try {
+                          await api('/api/vacuum/clean-rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [r.id] }) });
+                          setMsg(`▶️ limpeza do cômodo ${r.id} iniciada`);
+                        } catch (e) { setMsg(`❌ ${e.message}`); }
+                        finally { setSending(''); }
+                      }}>▶</button>
+                    <button type="button" className="link" title="Renomear cômodo" disabled={!!sending}
+                      onClick={() => {
+                        const name = window.prompt(`Novo nome para o cômodo ${r.id}:`, r.room_name || '');
+                        if (!name) return;
+                        api('/api/vacuum/rooms/rename', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, name }) })
+                          .then(() => { setMsg(`✏️ cômodo ${r.id} renomeado`); loadVacuum(); })
+                          .catch((e) => setMsg(`❌ ${e.message}`));
+                      }}>✎</button>
+                  </span>
+                </li>
               ))}
               {!vacRooms.length && <li>Nenhum cômodo mapeado ainda</li>}
             </ul>

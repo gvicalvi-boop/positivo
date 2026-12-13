@@ -349,6 +349,20 @@ tool('vacuum_maps', 'Lista os mapas permanentes salvos no aspirador e qual está
 tool('vacuum_where', 'Onde o aspirador está agora: posição (x,y), cômodo atual (resolvido no mapa) e status', {}, () => service.getVacuumWhere());
 
 tool(
+  'vacuum_clean_rooms',
+  'Inicia limpeza por cômodo no aspirador (lista de ids de cômodo do mapa, ex.: [8])',
+  { ids: z.array(z.number().int()) },
+  ({ ids }) => service.vacuumCleanRooms(ids)
+);
+
+tool(
+  'vacuum_rename_room',
+  'Renomeia um cômodo do mapa do aspirador pelo id',
+  { id: z.number().int(), name: z.string() },
+  ({ id, name }) => service.vacuumRenameRoom(id, name)
+);
+
+tool(
   'vacuum_use_map',
   'Ativa um mapa permanente pelo id (o aspirador precisa estar na base)',
   { id: z.number().describe('map_id, vem de vacuum_maps') },

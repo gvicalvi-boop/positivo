@@ -338,6 +338,23 @@ app.post('/api/vacuum/maps/use', async (req, res) => {
   }
 });
 
+app.post('/api/vacuum/clean-rooms', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumCleanRooms(req.body?.ids) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/rooms/rename', async (req, res) => {
+  try {
+    const { id, name } = req.body || {};
+    res.json({ success: true, result: await service.vacuumRenameRoom(Number(id), name) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/vacuum/maps/delete', async (req, res) => {
   try {
     res.json({ success: true, result: await service.vacuumDeleteMap(Number(req.body.id)) });
