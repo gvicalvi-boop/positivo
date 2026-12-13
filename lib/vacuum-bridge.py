@@ -31,6 +31,11 @@ CHARGE_LABELS = {1:'Charging',2:'Not Charging',3:'Not Chargeable'}
 SUCTION_LABELS = {1:'Silent',2:'Basic',3:'Strong',4:'Full Speed'}
 MODE_LABELS = {1:'Silent',2:'Basic',3:'Strong'}
 SWEEP_MOP_LABELS = {1:'Sweep',2:'Mop',3:'Sweep Mop',4:'Sweep Before Mopping'}
+SWEEP_TYPE_LABELS = {1:'Global',4:'Area',5:'Mapping',6:'Go Charging',7:'Remote Control',8:'Select Room',9:'Custom Clean'}
+CLEAN_TIMES_LABELS = {1:'One Time',2:'Two Time'}
+EDGE_FREQ_LABELS = {1:'7 Sweeps',2:'Every Time'}
+CARPET_METHOD_LABELS = {0:'Self Adaption',1:'Avoid',2:'Ignore'}
+STATUS_EXTEND_LABELS = {0:'Null',1:'Sleep',2:'Relocation'}
 
 def dev():
     return MiotDevice(IP, TOKEN)
@@ -106,8 +111,19 @@ def render_png(m, path):
 
 def cmd_status(d):
     props = [('status',2,1),('fault',2,2),('sweepMopType',2,3),('sweepType',2,4),
-             ('cleaningArea',2,5),('cleaningTime',2,6),('suction',2,8),('waterLevel',2,9),
-             ('mode',2,16),('battery',3,1),('charging',3,2),('brushLeft',8,1),('filterLeft',10,1)]
+             ('cleaningArea',2,5),('cleaningTime',2,6),('cleanTimes',2,7),
+             ('suction',2,8),('waterLevel',2,9),('mode',2,16),
+             ('edgeSwing',2,17),('edgeSweepFreq',2,18),
+             ('carpetMethod',2,20),('carpetDiscriminate',2,21),
+             ('battery',3,1),('charging',3,2),('volume',4,2),
+             ('mopStatus',6,1),('dndTime',6,4),('carpetBoost',6,6),
+             ('carpetAvoidance',6,7),('statusExtend',6,9),
+             ('sweepBreakSwitch',6,11),('faultIndex',6,13),
+             ('vacuumPosition',7,4),('cleanRecord',7,3),
+             ('mainBrushLeft',8,1),('mainBrushLife',8,2),
+             ('sideBrushLeft',9,1),('sideBrushLife',9,2),
+             ('filterLeft',10,1),('filterLife',10,2),
+             ('mopPadLeft',11,1),('mopPadLife',11,2)]
     res = get_props(d, [{'did': n, 'siid': s, 'piid': p} for n, s, p in props])
     out = {n: (r.get('value') if r.get('code')==0 else None) for (n,_,_), r in zip(props, res)}
     out['statusLabel'] = STATUS_LABELS.get(out.get('status'))
@@ -115,6 +131,40 @@ def cmd_status(d):
     out['suctionLabel'] = SUCTION_LABELS.get(out.get('suction'))
     out['modeLabel'] = MODE_LABELS.get(out.get('mode'))
     out['sweepMopTypeLabel'] = SWEEP_MOP_LABELS.get(out.get('sweepMopType'))
+    out['sweepTypeLabel'] = SWEEP_TYPE_LABELS.get(out.get('sweepType'))
+    out['cleanTimesLabel'] = CLEAN_TIMES_LABELS.get(out.get('cleanTimes'))
+    out['edgeSweepFreqLabel'] = EDGE_FREQ_LABELS.get(out.get('edgeSweepFreq'))
+    out['carpetMethodLabel'] = CARPET_METHOD_LABELS.get(out.get('carpetMethod'))
+    out['statusExtendLabel'] = STATUS_EXTEND_LABELS.get(out.get('statusExtend'))
+    # Campos aninhados (strings JSON dentro das props)
+    try:
+        fi = json.loads(out.get('faultIndex') or '{}')
+        out['faultIndex'] = fi.get('fault')
+        out['faultAt'] = fi.get('index')
+    except Exception:
+        pass
+    try:
+        pos = json.loads(out.get('vacuumPosition') or '{}')['position']
+        out['position'] = {'x': pos[0], 'y': pos[1], 'yawDeg': round((pos[2] / 1000) * 57.2957795) % 360}
+    except Exception:
+        out['position'] = None
+    try:
+        cr = json.loads(out.get('cleanRecord') or '{}')
+        out['lifetime'] = {
+            'cleans': cr.get('total_count'),
+            'timeMin': round((cr.get('total_time') or 0) / 60),
+            'areaM2': round((cr.get('total_area') or 0) / 100),
+        }
+        # label "<dur_s>_<area_dm2>_<flag>"; stime = epoch s
+        out['history'] = [
+            {'durationMin': round(int(h['label'].split('_')[0]) / 60),
+             'areaM2': round(int(h['label'].split('_')[1]) / 100),
+             'at': h.get('stime')}
+            for h in (cr.get('history_list') or [])[:10]
+        ]
+    except Exception:
+        out['lifetime'] = None; out['history'] = []
+    out.pop('vacuumPosition', None); out.pop('cleanRecord', None)
     print(json.dumps(out))
 
 def cmd_map(d, png_path):

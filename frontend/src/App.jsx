@@ -9,6 +9,8 @@ async function api(path, options) {
   return json;
 }
 
+const yn = (v) => (v == null ? '—' : v ? 'Sim' : 'Não');
+
 function RemotePanel({ title, icon, children, onSend, sending }) {
   return (
     <section className="card remote-card">
@@ -274,21 +276,109 @@ export default function App() {
 
       {tab === 'vacuum' && (
         <RemotePanel title="Aspirador Maria" icon="🤖">
+          <div className="vac-statusbar">
+            <span className="vac-state" role="status">
+              {vac ? (vac.statusLabel || `Estado ${vac.status}`) : '...'}
+            </span>
+            {vac && (
+              <span className={vac.battery < 20 ? 'warn' : ''}>
+                🔋 {vac.battery}%{vac.chargingLabel === 'Charging' ? ' ⚡' : ''}
+              </span>
+            )}
+            <button type="button" className="vac-refresh" disabled={!!sending} onClick={async () => {
+              setSending('vac-refresh'); setMsg('');
+              try { await loadVacuum(); setMsg('✅ Status atualizado'); }
+              catch (e) { setMsg(`❌ ${e.message}`); }
+              finally { setSending(''); }
+            }}>{sending === 'vac-refresh' ? 'Atualizando...' : '🔄 Atualizar status'}</button>
+          </div>
+
           {vac ? (
-            <div className="lock-status" role="status">
-              <p>
-                Estado: <strong>{vac.statusLabel || vac.status}</strong>
-                {vac.chargingLabel === 'Charging' && ' · carregando'}
-              </p>
-              <p>Bateria: <strong className={vac.battery < 20 ? 'warn' : ''}>{vac.battery}%</strong></p>
-              <p>
-                Sucção: <strong>{vac.suctionLabel || vac.suction}</strong> ·
-                Tipo: <strong>{vac.sweepMopTypeLabel || vac.sweepMopType}</strong> ·
-                Água: <strong>{vac.waterLevel}</strong>
-              </p>
-              {vac.cleaningArea > 0 && <p>Última limpeza: <strong>{(vac.cleaningArea / 100).toFixed(1)}m²</strong> em <strong>{Math.round(vac.cleaningTime / 60)}min</strong></p>}
-              {vac.fault !== 0 && <p>Falha: <strong className="warn">{vac.fault}</strong></p>}
-            </div>
+            <>
+              <fieldset className="vac-field">
+                <legend>Estado atual</legend>
+                <dl className="vac-detail">
+                  <div><dt>Estado</dt><dd>{vac.statusLabel || vac.status}</dd></div>
+                  <div><dt>Carregamento</dt><dd>{vac.chargingLabel || '—'}</dd></div>
+                  <div><dt>Bateria</dt><dd className={vac.battery < 20 ? 'warn' : ''}>{vac.battery}%</dd></div>
+                  <div><dt>Tipo de varredura</dt><dd>{vac.sweepTypeLabel || vac.sweepType || '—'}</dd></div>
+                  <div><dt>Área limpa (agora)</dt><dd>{vac.cleaningArea != null ? `${(vac.cleaningArea / 100).toFixed(0)} m²` : '—'}</dd></div>
+                  <div><dt>Tempo (agora)</dt><dd>{vac.cleaningTime != null ? `${Math.round(vac.cleaningTime / 60)} min` : '—'}</dd></div>
+                  <div><dt>Posição</dt><dd>{vac.position ? `x ${vac.position.x} · y ${vac.position.y} · ${vac.position.yawDeg}°` : '—'}</dd></div>
+                  <div><dt>Falha</dt><dd className={vac.fault ? 'warn' : ''}>{vac.fault ? `código ${vac.fault}` : 'nenhuma'}</dd></div>
+                </dl>
+              </fieldset>
+
+              <fieldset className="vac-field">
+                <legend>Configuração atual</legend>
+                <dl className="vac-detail">
+                  <div><dt>Sucção</dt><dd>{vac.suctionLabel || vac.suction}</dd></div>
+                  <div><dt>Tipo de limpeza</dt><dd>{vac.sweepMopTypeLabel || vac.sweepMopType}</dd></div>
+                  <div><dt>Nível de água</dt><dd>{vac.waterLevel ?? '—'}</dd></div>
+                  <div><dt>Modo</dt><dd>{vac.modeLabel || vac.mode || '—'}</dd></div>
+                  <div><dt>Passadas</dt><dd>{vac.cleanTimesLabel || '—'}</dd></div>
+                  <div><dt>Varrer cantos</dt><dd>{yn(vac.edgeSwing)}</dd></div>
+                  <div><dt>Freq. cantos</dt><dd>{vac.edgeSweepFreqLabel || '—'}</dd></div>
+                  <div><dt>Pano instalado</dt><dd>{yn(vac.mopStatus)}</dd></div>
+                </dl>
+              </fieldset>
+
+              <fieldset className="vac-field">
+                <legend>Tapete</legend>
+                <dl className="vac-detail">
+                  <div><dt>Método</dt><dd>{vac.carpetMethodLabel || '—'}</dd></div>
+                  <div><dt>Boost no tapete</dt><dd>{yn(vac.carpetBoost)}</dd></div>
+                  <div><dt>Evitar tapete</dt><dd>{yn(vac.carpetAvoidance)}</dd></div>
+                  <div><dt>Detectar tapete</dt><dd>{yn(vac.carpetDiscriminate)}</dd></div>
+                </dl>
+              </fieldset>
+
+              <fieldset className="vac-field">
+                <legend>Consumíveis</legend>
+                <dl className="vac-detail">
+                  <div><dt>Escova principal</dt><dd className={(vac.mainBrushLife ?? 100) <= 20 ? 'warn' : ''}>{vac.mainBrushLife ?? '—'}% · {vac.mainBrushLeft ?? '—'}h rest.</dd></div>
+                  <div><dt>Escova lateral</dt><dd className={(vac.sideBrushLife ?? 100) <= 20 ? 'warn' : ''}>{vac.sideBrushLife ?? '—'}% · {vac.sideBrushLeft ?? '—'}h rest.</dd></div>
+                  <div><dt>Filtro</dt><dd className={(vac.filterLife ?? 100) <= 20 ? 'warn' : ''}>{vac.filterLife ?? '—'}% · {vac.filterLeft ?? '—'}h rest.</dd></div>
+                  <div><dt>Pano de mop</dt><dd className={(vac.mopPadLife ?? 100) <= 20 ? 'warn' : ''}>{vac.mopPadLife ?? '—'}% · {vac.mopPadLeft ?? '—'}h rest.</dd></div>
+                </dl>
+              </fieldset>
+
+              <fieldset className="vac-field">
+                <legend>Sistema</legend>
+                <dl className="vac-detail">
+                  <div><dt>Volume de voz</dt><dd>{vac.volume ?? '—'}%</dd></div>
+                  <div><dt>Não perturbe</dt><dd>{vac.dndTime ? `configurado (${vac.dndTime})` : 'desligado'}</dd></div>
+                  <div><dt>Retomar após pausa</dt><dd>{yn(vac.sweepBreakSwitch)}</dd></div>
+                  <div><dt>Estado estendido</dt><dd>{vac.statusExtendLabel || '—'}</dd></div>
+                  <div><dt>Último índice de falha</dt><dd>{vac.faultIndex ?? 0}{vac.faultAt ? ` (${new Date(vac.faultAt * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : ''}</dd></div>
+                </dl>
+              </fieldset>
+
+              {vac.lifetime && (
+                <fieldset className="vac-field">
+                  <legend>Vida útil</legend>
+                  <dl className="vac-detail">
+                    <div><dt>Limpezas totais</dt><dd>{vac.lifetime.cleans}</dd></div>
+                    <div><dt>Tempo total</dt><dd>{Math.round(vac.lifetime.timeMin / 60)}h{vac.lifetime.timeMin % 60}min</dd></div>
+                    <div><dt>Área total</dt><dd>{vac.lifetime.areaM2.toLocaleString('pt-BR')} m²</dd></div>
+                  </dl>
+                </fieldset>
+              )}
+
+              {!!vac.history?.length && (
+                <fieldset className="vac-field">
+                  <legend>Últimas limpezas</legend>
+                  <ul className="vac-rooms">
+                    {vac.history.map((h, i) => (
+                      <li key={i}>
+                        {new Date(h.at * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        {' — '}{h.durationMin}min · {h.areaM2}m²
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
+              )}
+            </>
           ) : (
             <p className="loading">Carregando status...</p>
           )}
@@ -376,13 +466,6 @@ export default function App() {
                 alt={`Mapa da casa: ${vacRooms.length} cômodos (${vacRooms.map(r => r.room_name || `cômodo ${r.id}`).join(', ')})`} />
             )}
           </fieldset>
-
-          <button type="button" disabled={!!sending} onClick={async () => {
-            setSending('vac-refresh'); setMsg('');
-            try { await loadVacuum(); setMsg('✅ Status atualizado'); }
-            catch (e) { setMsg(`❌ ${e.message}`); }
-            finally { setSending(''); }
-          }}>🔄 Atualizar</button>
         </RemotePanel>
       )}
 
