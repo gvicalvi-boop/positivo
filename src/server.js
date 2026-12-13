@@ -283,6 +283,14 @@ app.get('/api/vacuum/status', async (req, res) => {
   }
 });
 
+app.get('/api/vacuum/where', async (req, res) => {
+  try {
+    res.json({ success: true, ...(await service.getVacuumWhere()) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/vacuum/rooms', async (req, res) => {
   try {
     res.json({ success: true, rooms: await service.getVacuumRooms() });

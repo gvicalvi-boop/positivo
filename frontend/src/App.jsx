@@ -35,6 +35,7 @@ export default function App() {
   const [vac, setVac] = useState(null);
   const [vacRooms, setVacRooms] = useState([]);
   const [vacZones, setVacZones] = useState(null);
+  const [vacWhere, setVacWhere] = useState(null);
   const [mapTs, setMapTs] = useState(0);
 
   const [lockMembers, setLockMembers] = useState([]);
@@ -64,12 +65,13 @@ export default function App() {
   };
 
   const loadVacuum = async () => {
-    const [st, rm, zn] = await Promise.all([
+    const [st, rm, zn, wh] = await Promise.all([
       api('/api/vacuum/status').catch(() => null),
       api('/api/vacuum/rooms').catch(() => ({ rooms: [] })),
       api('/api/vacuum/zones').catch(() => null),
+      api('/api/vacuum/where').catch(() => null),
     ]);
-    setVac(st); setVacRooms(rm.rooms || []); setVacZones(zn);
+    setVac(st); setVacRooms(rm.rooms || []); setVacZones(zn); setVacWhere(wh);
   };
 
   const vacuumAction = async (action, label) => {
@@ -514,6 +516,7 @@ export default function App() {
             <span className="vac-state" role="status">
               {vac ? (vac.statusLabel || `Estado ${vac.status}`) : '...'}
             </span>
+            {vacWhere?.room && <span>📍 {vacWhere.room}</span>}
             {vac && (
               <span className={vac.battery < 20 ? 'warn' : ''}>
                 🔋 {vac.battery}%{vac.chargingLabel === 'Charging' ? ' ⚡' : ''}
@@ -538,6 +541,7 @@ export default function App() {
                   <div><dt>Tipo de varredura</dt><dd>{vac.sweepTypeLabel || vac.sweepType || '—'}</dd></div>
                   <div><dt>Área limpa (agora)</dt><dd>{vac.cleaningArea != null ? `${(vac.cleaningArea / 100).toFixed(0)} m²` : '—'}</dd></div>
                   <div><dt>Tempo (agora)</dt><dd>{vac.cleaningTime != null ? `${Math.round(vac.cleaningTime / 60)} min` : '—'}</dd></div>
+                  <div><dt>Onde está</dt><dd>{vacWhere ? (vacWhere.room || 'área sem cômodo') : '—'}</dd></div>
                   <div><dt>Posição</dt><dd>{vac.position ? `x ${vac.position.x} · y ${vac.position.y} · ${vac.position.yawDeg}°` : '—'}</dd></div>
                   <div><dt>Falha</dt><dd className={vac.fault ? 'warn' : ''}>{vac.fault ? `código ${vac.fault}` : 'nenhuma'}</dd></div>
                 </dl>

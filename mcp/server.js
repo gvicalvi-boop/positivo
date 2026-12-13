@@ -346,6 +346,8 @@ tool('vacuum_map', 'Baixa e decodifica o mapa atual do aspirador (cômodos, base
 
 tool('vacuum_maps', 'Lista os mapas permanentes salvos no aspirador e qual está ativo', {}, () => service.getVacuumMaps());
 
+tool('vacuum_where', 'Onde o aspirador está agora: posição (x,y), cômodo atual (resolvido no mapa) e status', {}, () => service.getVacuumWhere());
+
 tool(
   'vacuum_use_map',
   'Ativa um mapa permanente pelo id (o aspirador precisa estar na base)',

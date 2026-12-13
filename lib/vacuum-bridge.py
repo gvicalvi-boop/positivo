@@ -226,6 +226,17 @@ def cmd_map(d, png_path):
         pass
     for r in rooms: r['name'] = names.get(r['id'], '')
     if png_path: render_png(m, png_path)
+    # Cache do grid p/ resolver posição->cômodo offline (mapa não baixa durante faxina)
+    try:
+        cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  '..', 'storage', 'vacuum-map-grid.json')
+        json.dump({'mapId': m['map_id'], 'width': m['width'], 'height': m['height'],
+                   'resolution': m['resolution'], 'origin': [m['origin_x'], m['origin_y']],
+                   'dock': [m['pile_x'], m['pile_y']], 'rooms': rooms,
+                   'grid': base64.b64encode(grid).decode()},
+                  open(cache_path, 'w'))
+    except Exception:
+        pass
     print(json.dumps({'mapId': m['map_id'], 'width': m['width'], 'height': m['height'],
                       'resolution': m['resolution'], 'origin': [m['origin_x'], m['origin_y']],
                       'dock': [m['pile_x'], m['pile_y']], 'rooms': rooms,
