@@ -17,6 +17,7 @@
 //   --sleep 540        off-timer modo sleep, em minutos (0=desliga)
 //   --off 540          off-timer modo normal, em minutos
 //   --on 120           on-timer, em minutos
+//   --sensor 0|1       sensor de presenca (byte 14 bit 0); sem flag = mantem do base
 //   --base "sleep"     botao que serve de template de pulse (default: sleep)
 //   --dry-run          so mostra o frame, nao salva
 //
@@ -43,7 +44,7 @@ function parseArgs(argv) {
   const { pos, opts } = parseArgs(process.argv.slice(2));
   const [remotesArg, buttonName] = pos;
   if (!remotesArg || !buttonName) {
-    console.log('uso: node metodos/ir-button-maker.js "<remoto[,...]>" "<botao>" [--temp 20] [--mode cool] [--fan auto] [--swing 1] [--power 1] [--sleep 540] [--off 540] [--on 120] [--base sleep] [--dry-run]');
+    console.log('uso: node metodos/ir-button-maker.js "<remoto[,...]>" "<botao>" [--temp 20] [--mode cool] [--fan auto] [--swing 1] [--power 1] [--sleep 540] [--off 540] [--on 120] [--sensor 0|1] [--base sleep] [--dry-run]');
     process.exit(1);
   }
   const baseName = opts.base || 'sleep';
@@ -73,6 +74,7 @@ function parseArgs(argv) {
     if (opts.sleep !== undefined) { fields.timerType = 1; fields.offMin = +opts.sleep; fields.onMin = 0; }
     if (opts.off !== undefined) { fields.timerType = 2; fields.offMin = +opts.off; }
     if (opts.on !== undefined) { fields.onMin = +opts.on; }
+    if (opts.sensor !== undefined) fields.b14 = (base.b14 & ~1) | (+opts.sensor ? 1 : 0);
     if (fields.mode === undefined) { console.log('modo invalido:', opts.mode, '(auto|cool|dry|fan|heat)'); process.exit(1); }
     if (fields.fan === undefined) { console.log('fan invalido:', opts.fan, '(auto|high|med|low|quiet)'); process.exit(1); }
 
