@@ -160,6 +160,83 @@ app.post('/api/scenes/run', async (req, res) => {
   }
 });
 
+app.get('/api/scenes/:ruleId/detail', async (req, res) => {
+  try {
+    res.json({ success: true, scene: await service.getSceneDetail(Number(req.query.gid), req.params.ruleId) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/scenes/toggle', async (req, res) => {
+  try {
+    const { ruleId, enabled } = req.body || {};
+    await service.setSceneEnabled(ruleId, !!enabled);
+    res.json({ success: true, enabled: !!enabled });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/scenes/rename', async (req, res) => {
+  try {
+    const { ruleId, gid, name } = req.body || {};
+    if (!name) return res.status(400).json({ success: false, error: 'name obrigatório' });
+    await service.renameScene(Number(gid), ruleId, name);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/scenes/delete', async (req, res) => {
+  try {
+    await service.deleteScene(req.body?.ruleId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/account', async (req, res) => {
+  try {
+    res.json({ success: true, ...(await service.getAccount()) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/account/home', async (req, res) => {
+  try {
+    const { gid, name } = req.body || {};
+    await service.renameHome(Number(gid), name);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/account/room', async (req, res) => {
+  try {
+    const { roomId, name } = req.body || {};
+    await service.renameRoom(Number(roomId), name);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/account/settings', async (req, res) => {
+  try {
+    const { tempUnit, timezoneId } = req.body || {};
+    if (tempUnit) await service.setTempUnit(Number(tempUnit));
+    if (timezoneId) await service.setTimezone(timezoneId);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/smart-devices', async (req, res) => {
   try {
     const devices = await service.getSmartDevices();

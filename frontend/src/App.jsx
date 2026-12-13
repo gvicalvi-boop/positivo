@@ -47,6 +47,9 @@ export default function App() {
   const [irButtons, setIrButtons] = useState([]);
   const [home, setHome] = useState([]);
   const [homeStatus, setHomeStatus] = useState({});
+  const [scenes, setScenes] = useState([]);
+  const [sceneDetail, setSceneDetail] = useState({});
+  const [account, setAccount] = useState(null);
 
   const loadLockStatus = () =>
     api('/api/lock/status').then(setLock).catch(() => setLock(null));
@@ -104,7 +107,36 @@ export default function App() {
     if (tab === 'lock') { loadLockStatus(); loadLockPeople(); }
     if (tab === 'vacuum') loadVacuum();
     if (tab === 'home' && !home.length) loadHome();
+    if (tab === 'scenes' && !scenes.length) loadScenes();
+    if (tab === 'account' && !account) loadAccount();
   }, [tab]);
+
+  const loadScenes = () =>
+    api('/api/scenes').then((r) => setScenes(r.scenes || [])).catch((e) => setMsg(`❌ ${e.message}`));
+
+  const sceneAct = (path, body, ok) => {
+    setSending(`scene-${body.ruleId}`);
+    api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(() => { setMsg(ok); loadScenes(); })
+      .catch((e) => setMsg(`❌ ${e.message}`))
+      .finally(() => setSending(''));
+  };
+
+  const toggleSceneDetail = (s) => {
+    if (sceneDetail[s.ruleId]) { setSceneDetail((d) => ({ ...d, [s.ruleId]: null })); return; }
+    api(`/api/scenes/${s.ruleId}/detail?gid=${s.gid}`)
+      .then((r) => setSceneDetail((d) => ({ ...d, [s.ruleId]: r.scene })))
+      .catch((e) => setMsg(`❌ ${e.message}`));
+  };
+
+  const loadAccount = () =>
+    api('/api/account').then(setAccount).catch((e) => setMsg(`❌ ${e.message}`));
+
+  const accountAct = (path, body, ok) => {
+    api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(() => { setMsg(ok); loadAccount(); })
+      .catch((e) => setMsg(`❌ ${e.message}`));
+  };
 
   const loadIrButtons = (remote) => {
     setIrRemote(remote);
@@ -223,6 +255,8 @@ export default function App() {
         <button type="button" className={tab === 'ac' ? 'active' : ''} onClick={() => setTab('ac')}>❄️ Ar</button>
         <button type="button" className={tab === 'ir' ? 'active' : ''} onClick={() => setTab('ir')}>🎮 Controles</button>
         <button type="button" className={tab === 'home' ? 'active' : ''} onClick={() => setTab('home')}>💡 Casa</button>
+        <button type="button" className={tab === 'scenes' ? 'active' : ''} onClick={() => setTab('scenes')}>🎬 Cenas</button>
+        <button type="button" className={tab === 'account' ? 'active' : ''} onClick={() => setTab('account')}>⚙️ Conta</button>
         <button type="button" className={tab === 'lock' ? 'active' : ''} onClick={() => setTab('lock')}>🔐 Fechadura</button>
         <button type="button" className={tab === 'vacuum' ? 'active' : ''} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
         <button type="button" className={tab === 'thermo' ? 'active' : ''} onClick={() => setTab('thermo')}>🌡️ Sensor</button>
@@ -737,6 +771,105 @@ export default function App() {
             );
           })}
           {!home.length && <p className="hint">Nenhum dispositivo encontrado.</p>}
+        </RemotePanel>
+      )}
+
+      {tab === 'scenes' && (
+        <RemotePanel title="Cenas e Automações" icon="🎬">
+          <button type="button" className="apply" disabled={!!sending} onClick={loadScenes}>
+            🔄 Atualizar lista
+          </button>
+          <ul className="scene-list">
+            {scenes.map((s) => (
+              <li key={s.ruleId} className="scene-item">
+                <div className="scene-row">
+                  <button
+                    type="button"
+                    className={`toggle ${s.enabled ? 'on' : ''}`}
+                    style={{ flex: '0 0 5.5rem', minWidth: 0 }}
+                    aria-pressed={s.enabled}
+                    disabled={sending === `scene-${s.ruleId}`}
+                    onClick={() => sceneAct('/api/scenes/toggle', { ruleId: s.ruleId, enabled: !s.enabled }, `✅ ${s.name.trim()} ${s.enabled ? 'desativada' : 'ativada'}`)}
+                  >
+                    {s.enabled ? 'Ativa' : 'Inativa'}
+                  </button>
+                  <button type="button" className="scene-name" onClick={() => toggleSceneDetail(s)}>
+                    {s.name.trim()}
+                    <span className="scene-sub">{s.actions} ações · {s.location}</span>
+                  </button>
+                  <button type="button" className="link" title="Disparar agora"
+                    disabled={sending === `scene-${s.ruleId}`}
+                    onClick={() => sceneAct('/api/scenes/run', { name: s.name }, `▶ ${s.name.trim()} disparada`)}>▶</button>
+                  <button type="button" className="link" title="Renomear"
+                    onClick={() => {
+                      const name = window.prompt('Novo nome da cena:', s.name.trim());
+                      if (name && name !== s.name.trim()) sceneAct('/api/scenes/rename', { ruleId: s.ruleId, gid: s.gid, name }, `✅ renomeada para "${name}"`);
+                    }}>✎</button>
+                  <button type="button" className="link danger" title="Apagar cena"
+                    disabled={sending === `scene-${s.ruleId}`}
+                    onClick={() => {
+                      if (window.confirm(`Apagar a cena "${s.name.trim()}"?`)) sceneAct('/api/scenes/delete', { ruleId: s.ruleId }, `🗑 ${s.name.trim()} apagada`);
+                    }}>🗑</button>
+                </div>
+                {sceneDetail[s.ruleId] && (
+                  <ul className="scene-actions">
+                    {sceneDetail[s.ruleId].actions.map((a, i) => <li key={i}>{a}</li>)}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+          {!scenes.length && <p className="hint">Nenhuma cena encontrada.</p>}
+        </RemotePanel>
+      )}
+
+      {tab === 'account' && account && (
+        <RemotePanel title="Configurações da Conta" icon="⚙️">
+          <fieldset>
+            <legend>Usuário</legend>
+            <dl className="vac-detail">
+              <dt>Email</dt><dd>{account.user.email}</dd>
+              <dt>UID</dt><dd>{account.user.uid}</dd>
+              <dt>Fuso horário</dt><dd>{account.user.timezoneId}</dd>
+              <dt>Unidade de temp.</dt><dd>{account.user.tempUnit === 1 ? '°C' : '°F'}</dd>
+            </dl>
+            <div className="dev-actions" style={{ marginTop: '0.6rem' }}>
+              <button type="button" className="toggle" onClick={() => {
+                const tz = window.prompt('Timezone (ex.: America/Sao_Paulo):', account.user.timezoneId);
+                if (tz) accountAct('/api/account/settings', { timezoneId: tz }, `✅ timezone → ${tz}`);
+              }}>Mudar fuso</button>
+              <button type="button" className="toggle" onClick={() =>
+                accountAct('/api/account/settings', { tempUnit: account.user.tempUnit === 1 ? 2 : 1 }, `✅ unidade → ${account.user.tempUnit === 1 ? '°F' : '°C'}`)
+              }>Alternar °C/°F</button>
+            </div>
+          </fieldset>
+          {account.homes.map((h) => (
+            <fieldset key={h.gid}>
+              <legend>
+                {h.name}
+                <button type="button" className="link" onClick={() => {
+                  const name = window.prompt('Nome da casa:', h.name);
+                  if (name) accountAct('/api/account/home', { gid: h.gid, name }, `✅ casa → "${name}"`);
+                }}> ✎</button>
+              </legend>
+              <dl className="vac-detail">
+                <dt>Local</dt><dd>{h.geoName || '—'}</dd>
+                <dt>gid</dt><dd>{h.gid}</dd>
+              </dl>
+              <ul className="room-list">
+                {(account.rooms[h.gid] || []).map((r) => (
+                  <li key={r.id}>
+                    {r.name}
+                    <button type="button" className="link" onClick={() => {
+                      const name = window.prompt('Nome do cômodo:', r.name.trim());
+                      if (name) accountAct('/api/account/room', { roomId: r.id, name }, `✅ cômodo → "${name}"`);
+                    }}>✎</button>
+                  </li>
+                ))}
+                {!(account.rooms[h.gid] || []).length && <li className="hint">sem cômodos cadastrados</li>}
+              </ul>
+            </fieldset>
+          ))}
         </RemotePanel>
       )}
 

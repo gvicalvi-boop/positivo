@@ -184,6 +184,61 @@ tool(
   ({ name }) => service.runScene(name).then((s) => `Cena "${s.name}" disparada`)
 );
 
+tool(
+  'scene_toggle',
+  'Ativa ou desativa uma cena/automação pelo ruleId',
+  {
+    ruleId: z.string().describe('ID da regra (vem de list_scenes)'),
+    enabled: z.boolean().describe('true = ativa, false = desativa'),
+  },
+  ({ ruleId, enabled }) => service.setSceneEnabled(ruleId, enabled).then(() => `cena ${enabled ? 'ativada' : 'desativada'}`)
+);
+
+tool(
+  'scene_detail',
+  'Detalhe de uma cena: ações que ela executa, condições, estado',
+  {
+    ruleId: z.string(),
+    gid: z.number().describe('groupId da casa (vem de list_scenes)'),
+  },
+  ({ ruleId, gid }) => service.getSceneDetail(gid, ruleId)
+);
+
+tool(
+  'scene_rename',
+  'Renomeia uma cena',
+  {
+    ruleId: z.string(),
+    gid: z.number(),
+    name: z.string().describe('Novo nome'),
+  },
+  ({ ruleId, gid, name }) => service.renameScene(gid, ruleId, name).then(() => `renomeada para "${name}"`)
+);
+
+tool(
+  'scene_delete',
+  'Apaga uma cena permanentemente',
+  { ruleId: z.string() },
+  ({ ruleId }) => service.deleteScene(ruleId).then(() => 'cena apagada')
+);
+
+// ── Conta ───────────────────────────────────────
+tool('account_info', 'Configurações da conta: usuário, unidades, timezone, casas e cômodos', {}, () => service.getAccount());
+
+tool(
+  'account_rename_home',
+  'Renomeia uma casa/lar da conta',
+  { gid: z.number(), name: z.string() },
+  ({ gid, name }) => service.renameHome(gid, name).then(() => `casa renomeada para "${name}"`)
+);
+
+tool(
+  'account_rename_room',
+  'Renomeia um cômodo da conta',
+  { roomId: z.number(), name: z.string() },
+  ({ roomId, name }) => service.renameRoom(roomId, name).then(() => `cômodo renomeado para "${name}"`)
+);
+
 // ── Devices (luzes, interruptores, tomadas) ─────
 tool('device_list', 'Lista devices controláveis (lâmpadas, interruptores, tomadas) com capacidades', {}, () =>
   service.getSmartDevices().then((list) =>
