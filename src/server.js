@@ -137,6 +137,75 @@ app.get('/api/smart-devices/:name/status', async (req, res) => {
   }
 });
 
+app.get('/api/vacuum/status', async (req, res) => {
+  try {
+    res.json({ success: true, ...(await service.getVacuumStatus()) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/rooms', async (req, res) => {
+  try {
+    res.json({ success: true, rooms: await service.getVacuumRooms() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/zones', async (req, res) => {
+  try {
+    res.json({ success: true, ...(await service.getVacuumZones()) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/zones', async (req, res) => {
+  try {
+    const { restricted, walls } = req.body || {};
+    const result = await service.vacuumSetZones(
+      restricted || { forbidden_regions: [] },
+      walls || { restricted_walls: [] }
+    );
+    res.json({ success: true, result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/map', async (req, res) => {
+  try {
+    res.json({ success: true, ...(await service.getVacuumMap()) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/map.png', (req, res) => {
+  res.sendFile(service.VACUUM_MAP_PNG, (err) => {
+    if (err) res.status(404).json({ success: false, error: 'mapa ainda não gerado — chame GET /api/vacuum/map primeiro' });
+  });
+});
+
+app.post('/api/vacuum/action', async (req, res) => {
+  try {
+    const { action, params } = req.body || {};
+    res.json({ success: true, result: await service.vacuumAction(action, params) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/set', async (req, res) => {
+  try {
+    const { prop, value } = req.body || {};
+    res.json({ success: true, result: await service.vacuumSet(prop, Number(value)) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/device/control', async (req, res) => {
   try {
     const { name, ...cmd } = req.body;

@@ -192,3 +192,38 @@ button.apply:disabled { opacity: 0.6; }
 .lock-status strong { color: #fff; }
 .lock-status .warn, .warn { color: #f4a261; }
 .hint { font-size: 0.75rem; color: #8b98a5; margin-top: 0.75rem; line-height: 1.4; }
+
+/* ── Aspirador ─────────────────────────────── */
+.vac-field {
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.vac-field legend {
+  font-size: 0.8rem;
+  color: #8b949e;
+  padding: 0 0.35rem;
+}
+.vac-rooms {
+  margin: 0.25rem 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  color: #c9d1d9;
+  text-align: left;
+}
+.vac-map {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  margin: 0.75rem auto 0;
+  border-radius: 8px;
+  border: 1px solid #30363d;
+  image-rendering: pixelated;
+}
+button.active-opt {
+  background: #1f6feb;
+  border-color: #388bfd;
+  color: #fff;
+}

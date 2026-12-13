@@ -29,9 +29,42 @@ export default function App() {
   const [sending, setSending] = useState('');
   const [msg, setMsg] = useState('');
   const [lock, setLock] = useState(null);
+  const [vac, setVac] = useState(null);
+  const [vacRooms, setVacRooms] = useState([]);
+  const [vacZones, setVacZones] = useState(null);
+  const [mapTs, setMapTs] = useState(0);
 
   const loadLockStatus = () =>
     api('/api/lock/status').then(setLock).catch(() => setLock(null));
+
+  const loadVacuum = async () => {
+    const [st, rm, zn] = await Promise.all([
+      api('/api/vacuum/status').catch(() => null),
+      api('/api/vacuum/rooms').catch(() => ({ rooms: [] })),
+      api('/api/vacuum/zones').catch(() => null),
+    ]);
+    setVac(st); setVacRooms(rm.rooms || []); setVacZones(zn);
+  };
+
+  const vacuumAction = async (action, label) => {
+    setSending(`vac-${action}`); setMsg('');
+    try {
+      await api('/api/vacuum/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      setMsg(`✅ ${label || action} enviado`);
+      loadVacuum();
+    } catch (e) { setMsg(`❌ ${e.message}`); }
+    finally { setSending(''); }
+  };
+
+  const vacuumSet = async (prop, value) => {
+    setSending(`vac-${prop}`); setMsg('');
+    try {
+      await api('/api/vacuum/set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prop, value }) });
+      setMsg(`✅ ${prop}=${value} enviado`);
+      loadVacuum();
+    } catch (e) { setMsg(`❌ ${e.message}`); }
+    finally { setSending(''); }
+  };
 
   useEffect(() => {
     Promise.all([api('/api/commands'), api('/api/remotes')])
@@ -45,6 +78,7 @@ export default function App() {
 
   useEffect(() => {
     if (tab === 'lock') loadLockStatus();
+    if (tab === 'vacuum') loadVacuum();
   }, [tab]);
 
   async function sendTv(command) {
@@ -106,6 +140,7 @@ export default function App() {
         <button type="button" className={tab === 'tv' ? 'active' : ''} onClick={() => setTab('tv')}>📺 TV</button>
         <button type="button" className={tab === 'ac' ? 'active' : ''} onClick={() => setTab('ac')}>❄️ Ar</button>
         <button type="button" className={tab === 'lock' ? 'active' : ''} onClick={() => setTab('lock')}>🔐 Fechadura</button>
+        <button type="button" className={tab === 'vacuum' ? 'active' : ''} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
       </nav>
 
       {tab === 'tv' && (
@@ -237,7 +272,121 @@ export default function App() {
         </RemotePanel>
       )}
 
-      {msg && <p className="toast">{msg}</p>}
+      {tab === 'vacuum' && (
+        <RemotePanel title="Aspirador Maria" icon="🤖">
+          {vac ? (
+            <div className="lock-status" role="status">
+              <p>
+                Estado: <strong>{vac.statusLabel || vac.status}</strong>
+                {vac.chargingLabel === 'Charging' && ' · carregando'}
+              </p>
+              <p>Bateria: <strong className={vac.battery < 20 ? 'warn' : ''}>{vac.battery}%</strong></p>
+              <p>
+                Sucção: <strong>{vac.suctionLabel || vac.suction}</strong> ·
+                Tipo: <strong>{vac.sweepMopTypeLabel || vac.sweepMopType}</strong> ·
+                Água: <strong>{vac.waterLevel}</strong>
+              </p>
+              {vac.cleaningArea > 0 && <p>Última limpeza: <strong>{(vac.cleaningArea / 100).toFixed(1)}m²</strong> em <strong>{Math.round(vac.cleaningTime / 60)}min</strong></p>}
+              {vac.fault !== 0 && <p>Falha: <strong className="warn">{vac.fault}</strong></p>}
+            </div>
+          ) : (
+            <p className="loading">Carregando status...</p>
+          )}
+
+          <div className="grid" role="group" aria-label="Ações do aspirador">
+            <button type="button" className="power" disabled={!!sending} onClick={() => vacuumAction('start', 'Iniciar limpeza')}>▶️ Iniciar</button>
+            <button type="button" disabled={!!sending} onClick={() => vacuumAction('pause', 'Pausar')}>⏸️ Pausar</button>
+            <button type="button" disabled={!!sending} onClick={() => vacuumAction('dock', 'Voltar pra base')}>🏠 Base</button>
+            <button type="button" disabled={!!sending} onClick={() => vacuumAction('find', 'Localizar (bip)')}>📣 Achar</button>
+          </div>
+
+          <fieldset className="vac-field">
+            <legend>Potência de sucção</legend>
+            <div className="grid">
+              {[['1', 'Silêncio'], ['2', 'Básica'], ['3', 'Forte'], ['4', 'Máxima']].map(([v, label]) => (
+                <button key={v} type="button" className={String(vac?.suction) === v ? 'active-opt' : ''} disabled={!!sending}
+                  aria-pressed={String(vac?.suction) === v}
+                  onClick={() => vacuumSet('suction', +v)}>{label}</button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="vac-field">
+            <legend>Tipo de limpeza</legend>
+            <div className="grid">
+              {[['1', 'Varrer'], ['2', 'Passar pano'], ['3', 'Varrer + pano'], ['4', 'Varre depois pano']].map(([v, label]) => (
+                <button key={v} type="button" className={String(vac?.sweepMopType) === v ? 'active-opt' : ''} disabled={!!sending}
+                  aria-pressed={String(vac?.sweepMopType) === v}
+                  onClick={() => vacuumSet('sweepMopType', +v)}>{label}</button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="vac-field">
+            <legend>Nível de água (pano)</legend>
+            <div className="grid">
+              {[['0', 'Desligado'], ['1', 'Nível 1'], ['2', 'Nível 2'], ['3', 'Nível 3']].map(([v, label]) => (
+                <button key={v} type="button" className={String(vac?.waterLevel) === v ? 'active-opt' : ''} disabled={!!sending}
+                  aria-pressed={String(vac?.waterLevel) === v}
+                  onClick={() => vacuumSet('water', +v)}>{label}</button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="vac-field">
+            <legend>Cômodos mapeados ({vacRooms.length})</legend>
+            <ul className="vac-rooms">
+              {vacRooms.map((r) => (
+                <li key={r.id}>Cômodo {r.id}{r.room_name ? ` — ${r.room_name}` : ''} · sucção {r.fan_level} · água {r.water_level}</li>
+              ))}
+              {!vacRooms.length && <li>Nenhum cômodo mapeado ainda</li>}
+            </ul>
+          </fieldset>
+
+          <fieldset className="vac-field">
+            <legend>Áreas restritas</legend>
+            <p className="hint">
+              {vacZones
+                ? `${(vacZones.restricted?.forbidden_regions || []).length} áreas, ${(vacZones.walls?.restricted_walls || []).length} paredes virtuais`
+                : '...'}
+            </p>
+            <button type="button" disabled={!!sending} onClick={async () => {
+              setSending('vac-clearzones'); setMsg('');
+              try {
+                await api('/api/vacuum/zones', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+                setMsg('✅ Áreas restritas removidas'); loadVacuum();
+              } catch (e) { setMsg(`❌ ${e.message}`); }
+              finally { setSending(''); }
+            }}>🗑️ Limpar restrições</button>
+          </fieldset>
+
+          <fieldset className="vac-field">
+            <legend>Mapa</legend>
+            <button type="button" disabled={!!sending} onClick={async () => {
+              setSending('vac-map'); setMsg('');
+              try {
+                await api('/api/vacuum/map');
+                setMapTs(Date.now());
+                setMsg('✅ Mapa atualizado');
+              } catch (e) { setMsg(`❌ ${e.message}`); }
+              finally { setSending(''); }
+            }}>{sending === 'vac-map' ? 'Baixando...' : '🗺️ Atualizar mapa'}</button>
+            {mapTs > 0 && (
+              <img className="vac-map" src={`/api/vacuum/map.png?t=${mapTs}`}
+                alt={`Mapa da casa: ${vacRooms.length} cômodos (${vacRooms.map(r => r.room_name || `cômodo ${r.id}`).join(', ')})`} />
+            )}
+          </fieldset>
+
+          <button type="button" disabled={!!sending} onClick={async () => {
+            setSending('vac-refresh'); setMsg('');
+            try { await loadVacuum(); setMsg('✅ Status atualizado'); }
+            catch (e) { setMsg(`❌ ${e.message}`); }
+            finally { setSending(''); }
+          }}>🔄 Atualizar</button>
+        </RemotePanel>
+      )}
+
+      {msg && <p className="toast" role="status" aria-live="polite">{msg}</p>}
     </div>
   );
 }

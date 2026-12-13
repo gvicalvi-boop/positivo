@@ -152,6 +152,43 @@ tool(
   ({ name }) => service.getSmartDeviceStatus(name)
 );
 
+// ── Aspirador (Maria — Xiaomi S20) ──────────────
+tool('vacuum_status', 'Status do aspirador: bateria, estado, sucção, área/tempo de limpeza, consumíveis', {}, () => service.getVacuumStatus());
+
+tool(
+  'vacuum_action',
+  'Ação do aspirador: start | pause | stop | dock | resume | find | onlySweep | mop | sweepMop',
+  { action: z.enum(['start', 'pause', 'stop', 'dock', 'resume', 'find', 'onlySweep', 'mop', 'sweepMop']) },
+  ({ action }) => service.vacuumAction(action).then(() => `${action} enviado`)
+);
+
+tool(
+  'vacuum_set',
+  'Ajusta aspirador: suction 1-4 (silêncio→máx), water 0-3 (água do pano), mode 1-4, sweepMopType 1-4 (varre/pano/ambos)',
+  {
+    prop: z.enum(['suction', 'water', 'mode', 'sweepMopType', 'carpetBoost']),
+    value: z.number(),
+  },
+  ({ prop, value }) => service.vacuumSet(prop, value).then(() => `${prop}=${value} enviado`)
+);
+
+tool('vacuum_rooms', 'Lista os cômodos mapeados do aspirador (id, nome, config por cômodo)', {}, () => service.getVacuumRooms());
+
+tool('vacuum_zones', 'Áreas restritas e paredes virtuais atuais do mapa', {}, () => service.getVacuumZones());
+
+tool(
+  'vacuum_set_zones',
+  'Define áreas restritas/paredes virtuais (sobrescreve tudo). restricted = {"forbidden_regions":[...]}, walls = {"restricted_walls":[...]}',
+  {
+    restricted: z.object({ forbidden_regions: z.array(z.array(z.number())) }).optional(),
+    walls: z.object({ restricted_walls: z.array(z.array(z.number())) }).optional(),
+  },
+  ({ restricted, walls }) =>
+    service.vacuumSetZones(restricted || { forbidden_regions: [] }, walls || { restricted_walls: [] }).then(() => 'zonas atualizadas')
+);
+
+tool('vacuum_map', 'Baixa e decodifica o mapa atual do aspirador (cômodos, base, origem). PNG salvo em storage/vacuum-map.png', {}, () => service.getVacuumMap());
+
 // ── Info ────────────────────────────────────────
 tool('list_commands', 'Lista comandos disponíveis de TV e Ar', {}, () => {
   const tv = catalog.tv.commands.map((c) => `tv: ${c.id} (${c.label})`).join('\n');

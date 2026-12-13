@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+# Ponte python-miio + micloud <-> Node pro aspirador Xiaomi (miot, ex.: S20 = xiaomi.vacuum.b108gl).
+# Uso: vacuum-bridge.py <comando> [args...]
+#   status                              -> status/bateria/modo/sucção/etc
+#   action <siid> <aiid> [params-json]  -> acao miot (2 1=start, 2 6=pause, 3 1=dock, 2 2=stop)
+#   set <siid> <piid> <valor:int>       -> escreve propriedade (2 8=suction 2 16=mode 2 9=water 2 3=sweep-mop)
+#   get <siid> <piid>                   -> lê propriedade
+#   zones                               -> {restricted, walls}
+#   setzones <restricted-json> <walls-json>
+#   rooms                               -> lista de comodos (room-info)
+#   map <out.png>                       -> baixa mapa da nuvem, decodifica AES->zlib->grid, gera PNG e JSON
+# Env: VACUUM_IP, VACUUM_TOKEN, VACUUM_DID, VACUUM_MODEL, MICLOUD_SESSION (pickle da sessao)
+# Saida: JSON em stdout.
+
+import sys, os, json, warnings, pickle, base64, zlib, hashlib, urllib.request
+warnings.filterwarnings('ignore')
+from miio.miot_device import MiotDevice
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import pad, unpad
+
+IP = os.environ.get('VACUUM_IP')
+TOKEN = os.environ.get('VACUUM_TOKEN')
+DID = os.environ.get('VACUUM_DID', '')
+MODEL = os.environ.get('VACUUM_MODEL', 'xiaomi.vacuum.b108gl')
+SESSION_PATH = os.environ.get('MICLOUD_SESSION', os.path.join(os.path.dirname(__file__), '..', 'storage', 'micloud-session.pkl'))
+COUNTRY = os.environ.get('MICLOUD_COUNTRY', 'us')
+
+STATUS_LABELS = {1:'Idle',2:'Charging',3:'BreakCharging',4:'Sweeping',5:'Paused',
+                 6:'Go Charging',7:'Remote',8:'Charged',9:'Mapping',10:'Updating'}
+CHARGE_LABELS = {1:'Charging',2:'Not Charging',3:'Not Chargeable'}
+SUCTION_LABELS = {1:'Silent',2:'Basic',3:'Strong',4:'Full Speed'}
+MODE_LABELS = {1:'Silent',2:'Basic',3:'Strong'}
+SWEEP_MOP_LABELS = {1:'Sweep',2:'Mop',3:'Sweep Mop',4:'Sweep Before Mopping'}
+
+def dev():
+    return MiotDevice(IP, TOKEN)
+
+def get_props(device, items):
+    out = []
+    for it in items:
+        try:
+            out += device.get_property_by(it['siid'], it['piid'])
+        except Exception:
+            out.append({'did': it['did'], 'siid': it['siid'], 'piid': it['piid'], 'code': -1})
+    return out
+
+def cloud():
+    from micloud import MiCloud
+    st = pickle.load(open(SESSION_PATH, 'rb'))
+    c = MiCloud()
+    c.session = st['session']; c.user_id = st['userId']; c.ssecurity = st['ssecurity']
+    c.cuser_id = st['cuser_id']; c.pass_token = st['pass_token']; c.service_token = st['service_token']
+    return c
+
+def map_bytes(obj_name):
+    api = f'https://{COUNTRY}.api.io.mi.com/app/v2/home/get_interim_file_url_pro'
+    resp = json.loads(cloud().request(api, {'data': json.dumps({'obj_name': obj_name})}))
+    url = (resp.get('result') or {}).get('url')
+    if not url:
+        raise RuntimeError('get_interim_file_url_pro falhou: ' + json.dumps(resp)[:200])
+    return urllib.request.urlopen(url).read()
+
+def decrypt_map(raw):
+    mk = MODEL[-16:].encode(); iv = b'ABCDEF1234123412'
+    enc = AES.new(mk, AES.MODE_CBC, iv).encrypt(pad((mk.decode() + DID).encode(), 16))
+    key = hashlib.md5(enc).digest()
+    j = json.loads(raw)
+    if j.get('version') != 2:
+        raise RuntimeError('formato de mapa inesperado: ' + str(j)[:80])
+    b64 = j['data'].replace('_', '/').replace('-', '+')
+    b64 += '=' * (-len(b64) % 4)
+    pt = unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(base64.b64decode(b64)), 16)
+    return json.loads(zlib.decompress(pt))
+
+def render_png(m, path):
+    from PIL import Image
+    grid = zlib.decompress(base64.b64decode(m['map_data']))
+    w, h = m['width'], m['height']
+    pal = {0:(24,24,28), 1:(60,60,66), 3:(70,130,180), 4:(220,120,60), 5:(90,170,110), 6:(170,110,200)}
+    img = Image.new('RGB', (w, h))
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            v = grid[y*w + x]
+            px[x, y] = pal.get(v, (200,180,90) if 2 < v < 100 else (120,80,80))
+    # dock
+    dx = int((m['pile_x'] - m['origin_x']) / m['resolution'])
+    dy = int((m['pile_y'] - m['origin_y']) / m['resolution'])
+    for a in range(-2,3):
+        for b in range(-2,3):
+            if 0 <= dx+a < w and 0 <= dy+b < h: px[dx+a, dy+b] = (255,255,255)
+    img.save(path)
+
+def cmd_status(d):
+    props = [('status',2,1),('fault',2,2),('sweepMopType',2,3),('sweepType',2,4),
+             ('cleaningArea',2,5),('cleaningTime',2,6),('suction',2,8),('waterLevel',2,9),
+             ('mode',2,16),('battery',3,1),('charging',3,2),('brushLeft',8,1),('filterLeft',10,1)]
+    res = get_props(d, [{'did': n, 'siid': s, 'piid': p} for n, s, p in props])
+    out = {n: (r.get('value') if r.get('code')==0 else None) for (n,_,_), r in zip(props, res)}
+    out['statusLabel'] = STATUS_LABELS.get(out.get('status'))
+    out['chargingLabel'] = CHARGE_LABELS.get(out.get('charging'))
+    out['suctionLabel'] = SUCTION_LABELS.get(out.get('suction'))
+    out['modeLabel'] = MODE_LABELS.get(out.get('mode'))
+    out['sweepMopTypeLabel'] = SWEEP_MOP_LABELS.get(out.get('sweepMopType'))
+    print(json.dumps(out))
+
+def cmd_map(d, png_path):
+    obj = json.loads(d.get_property_by(7, 1)[0]['value'])
+    m = decrypt_map(map_bytes(obj['obj_name']))
+    grid = zlib.decompress(base64.b64decode(m['map_data']))
+    rooms = [{'id': r['room_id'], 'gridId': r['grid_id']} for r in m.get('map_room_info', [])]
+    names = {}
+    try:
+        ri = json.loads(d.get_property_by(6, 10)[0]['value'])
+        hdr = ri['room_attrs'][0]
+        for row in ri['room_attrs'][1:]:
+            rec = dict(zip(hdr, row))
+            names[rec['id']] = rec.get('room_name') or ''
+    except Exception:
+        pass
+    for r in rooms: r['name'] = names.get(r['id'], '')
+    if png_path: render_png(m, png_path)
+    print(json.dumps({'mapId': m['map_id'], 'width': m['width'], 'height': m['height'],
+                      'resolution': m['resolution'], 'origin': [m['origin_x'], m['origin_y']],
+                      'dock': [m['pile_x'], m['pile_y']], 'rooms': rooms,
+                      'png': png_path or None}))
+
+def main():
+    cmd = sys.argv[1]
+    d = dev()
+    if cmd == 'status': cmd_status(d)
+    elif cmd == 'get':
+        print(json.dumps(d.get_property_by(int(sys.argv[2]), int(sys.argv[3]))))
+    elif cmd == 'set':
+        print(json.dumps(d.set_property_by(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))))
+    elif cmd == 'action':
+        params = json.loads(sys.argv[4]) if len(sys.argv) > 4 else []
+        print(json.dumps(d.call_action_by(int(sys.argv[2]), int(sys.argv[3]), params)))
+    elif cmd == 'zones':
+        out = {}
+        for k, piid in [('restricted', 11), ('walls', 12)]:
+            r = d.get_property_by(2, piid)
+            out[k] = json.loads(r[0]['value']) if r[0].get('code') == 0 else None
+        print(json.dumps(out))
+    elif cmd == 'setzones':
+        res = []
+        for piid, val in [(11, sys.argv[2]), (12, sys.argv[3])]:
+            try:
+                res += d.send('set_properties', [{'did': f'z{piid}', 'siid': 2, 'piid': piid, 'value': val}])
+            except Exception as e:
+                res.append({'piid': piid, 'error': str(e)[:100]})
+        print(json.dumps(res))
+    elif cmd == 'rooms':
+        ri = json.loads(d.get_property_by(6, 10)[0]['value'])
+        hdr = ri['room_attrs'][0]
+        print(json.dumps([dict(zip(hdr, row)) for row in ri['room_attrs'][1:]]))
+    elif cmd == 'map':
+        cmd_map(d, sys.argv[2] if len(sys.argv) > 2 else None)
+    else:
+        print(json.dumps({'error': 'comando desconhecido: ' + cmd})); sys.exit(1)
+
+main()
