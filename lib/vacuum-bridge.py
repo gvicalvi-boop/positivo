@@ -66,6 +66,19 @@ def cloud_prop_set(siid, piid, value):
         {'params': [{'did': DID, 'siid': siid, 'piid': piid, 'value': value}]})}))
     return r['result'][0].get('code')
 
+def cloud_prop_get(items):
+    api = f'https://{COUNTRY}.api.io.mi.com/app/miotspec/prop/get'
+    params = [{'did': DID, 'siid': s, 'piid': p} for _, s, p in items]
+    r = json.loads(cloud().request(api, {'data': json.dumps({'params': params})}))
+    return r.get('result') or []
+
+def cloud_action(siid, aiid, params):
+    api = f'https://{COUNTRY}.api.io.mi.com/app/miotspec/action'
+    r = json.loads(cloud().request(api, {'data': json.dumps(
+        {'params': {'did': int(DID), 'siid': siid, 'aiid': aiid, 'in': params or []}})}))
+    res = r.get('result') or {}
+    return {'code': res.get('code', r.get('code')), 'exe_time': res.get('exe_time')}
+
 def map_bytes(obj_name):
     api = f'https://{COUNTRY}.api.io.mi.com/app/v2/home/get_interim_file_url_pro'
     resp = json.loads(cloud().request(api, {'data': json.dumps({'obj_name': obj_name})}))
@@ -134,7 +147,18 @@ def cmd_status(d):
              ('filterLeft',10,1),('filterLife',10,2),
              ('mopPadLeft',11,1),('mopPadLife',11,2)]
     res = get_props(d, [{'did': n, 'siid': s, 'piid': p} for n, s, p in props])
+    # Robô dormindo: LAN não responde (tudo -1). Refaz a leitura via nuvem.
+    if all(r.get('code') != 0 for r in res):
+        try:
+            cres = cloud_prop_get(props)
+            res = cres if cres else res
+            out_src = 'cloud'
+        except Exception:
+            out_src = 'local'
+    else:
+        out_src = 'local'
     out = {n: (r.get('value') if r.get('code')==0 else None) for (n,_,_), r in zip(props, res)}
+    out['src'] = out_src
     out['statusLabel'] = STATUS_LABELS.get(out.get('status'))
     out['chargingLabel'] = CHARGE_LABELS.get(out.get('charging'))
     out['suctionLabel'] = SUCTION_LABELS.get(out.get('suction'))
@@ -176,14 +200,24 @@ def cmd_status(d):
     out.pop('vacuumPosition', None); out.pop('cleanRecord', None)
     print(json.dumps(out))
 
+def get_prop_any(d, siid, piid):
+    try:
+        r = d.get_property_by(siid, piid)[0]
+        if r.get('code') == 0:
+            return r['value']
+    except Exception:
+        pass
+    r = cloud_prop_get([('x', siid, piid)])
+    return r[0]['value'] if r and r[0].get('code') == 0 else None
+
 def cmd_map(d, png_path):
-    obj = json.loads(d.get_property_by(7, 1)[0]['value'])
+    obj = json.loads(get_prop_any(d, 7, 1))
     m = decrypt_map(map_bytes(obj['obj_name']))
     grid = zlib.decompress(base64.b64decode(m['map_data']))
     rooms = [{'id': r['room_id'], 'gridId': r['grid_id']} for r in m.get('map_room_info', [])]
     names = {}
     try:
-        ri = json.loads(d.get_property_by(6, 10)[0]['value'])
+        ri = json.loads(get_prop_any(d, 6, 10))
         hdr = ri['room_attrs'][0]
         for row in ri['room_attrs'][1:]:
             rec = dict(zip(hdr, row))
@@ -228,13 +262,18 @@ def main():
                 out['cloudError'] = str(e)[:120]
         print(json.dumps(out))
     elif cmd == 'action':
+        siid, aiid = int(sys.argv[2]), int(sys.argv[3])
         params = json.loads(sys.argv[4]) if len(sys.argv) > 4 else []
-        print(json.dumps(d.call_action_by(int(sys.argv[2]), int(sys.argv[3]), params)))
+        try:
+            print(json.dumps({'src': 'local', 'result': d.call_action_by(siid, aiid, params)}))
+        except Exception:
+            # Robô dormindo não responde LAN — despacha pela nuvem (acorda o robô).
+            print(json.dumps({'src': 'cloud', 'result': cloud_action(siid, aiid, params)}))
     elif cmd == 'zones':
         out = {}
         for k, piid in [('restricted', 11), ('walls', 12)]:
-            r = d.get_property_by(2, piid)
-            out[k] = json.loads(r[0]['value']) if r[0].get('code') == 0 else None
+            v = get_prop_any(d, 2, piid)
+            out[k] = json.loads(v) if v else None
         print(json.dumps(out))
     elif cmd == 'setzones':
         # Escrita local (miio set_properties) sempre dá timeout neste modelo;
@@ -253,9 +292,9 @@ def main():
                 res.append({'piid': piid, 'error': str(e)[:100]})
         print(json.dumps(res))
     elif cmd == 'rooms':
-        ri = json.loads(d.get_property_by(6, 10)[0]['value'])
-        hdr = ri['room_attrs'][0]
-        print(json.dumps([dict(zip(hdr, row)) for row in ri['room_attrs'][1:]]))
+        ri = json.loads(get_prop_any(d, 6, 10) or '{}')
+        hdr = ri.get('room_attrs', [[]])[0]
+        print(json.dumps([dict(zip(hdr, row)) for row in ri.get('room_attrs', [[]])[1:]]))
     elif cmd == 'map':
         cmd_map(d, sys.argv[2] if len(sys.argv) > 2 else None)
     else:
