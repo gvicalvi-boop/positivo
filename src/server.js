@@ -29,9 +29,9 @@ app.get('/api/commands', (req, res) => {
 
 app.post('/api/tv/send', async (req, res) => {
   try {
-    const { command } = req.body;
+    const { command, remote } = req.body;
     if (!command) return res.status(400).json({ success: false, error: 'command obrigatório' });
-    const result = await service.sendTv(command);
+    const result = await service.sendTv(command, remote || 'TV sala');
     res.json({ success: true, ...result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -40,9 +40,9 @@ app.post('/api/tv/send', async (req, res) => {
 
 app.post('/api/ac/send', async (req, res) => {
   try {
-    const { action, mode, temp, fan } = req.body;
+    const { action, mode, temp, fan, remote } = req.body;
     if (!action) return res.status(400).json({ success: false, error: 'action obrigatório (on|off|set)' });
-    const result = await service.sendAc({ action, mode, temp, fan });
+    const result = await service.sendAc({ action, mode, temp, fan, remote: remote || 'Ar Condicionado sala' });
     res.json({ success: true, ...result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

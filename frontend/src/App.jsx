@@ -23,6 +23,7 @@ function RemotePanel({ title, icon, children, onSend, sending }) {
 export default function App() {
   const [catalog, setCatalog] = useState(null);
   const [gateway, setGateway] = useState(null);
+  const [allRemotes, setAllRemotes] = useState([]);
   const [tab, setTab] = useState('tv');
   const [acMode, setAcMode] = useState(0);
   const [acTemp, setAcTemp] = useState(22);
@@ -40,6 +41,12 @@ export default function App() {
   const [lockPwds, setLockPwds] = useState([]);
   const [pwdForm, setPwdForm] = useState({ name: '', type: 'once', hours: '24' });
   const [thermo, setThermo] = useState(null);
+  const [tvRemote, setTvRemote] = useState('TV sala');
+  const [acRemote, setAcRemote] = useState('Ar Condicionado sala');
+  const [irRemote, setIrRemote] = useState('');
+  const [irButtons, setIrButtons] = useState([]);
+  const [home, setHome] = useState([]);
+  const [homeStatus, setHomeStatus] = useState({});
 
   const loadLockStatus = () =>
     api('/api/lock/status').then(setLock).catch(() => setLock(null));
@@ -86,7 +93,8 @@ export default function App() {
     Promise.all([api('/api/commands'), api('/api/remotes')])
       .then(([cat, rem]) => {
         setCatalog(cat);
-        setGateway(rem.gateway);
+        setGateway((rem.gateways || []).find((g) => g.online) || (rem.gateways || [])[0] || null);
+        setAllRemotes((rem.gateways || []).flatMap((g) => (g.remotes || []).map((r) => r.name.trim())));
       })
       .catch((e) => setMsg(`Erro: ${e.message}`))
       .finally(() => setLoading(false));
@@ -95,7 +103,57 @@ export default function App() {
   useEffect(() => {
     if (tab === 'lock') { loadLockStatus(); loadLockPeople(); }
     if (tab === 'vacuum') loadVacuum();
+    if (tab === 'home' && !home.length) loadHome();
   }, [tab]);
+
+  const loadIrButtons = (remote) => {
+    setIrRemote(remote);
+    setIrButtons([]);
+    if (!remote) return;
+    api(`/api/remotes/${encodeURIComponent(remote)}/buttons`)
+      .then((r) => setIrButtons(r.buttons || []))
+      .catch((e) => setMsg(`❌ ${e.message}`));
+  };
+
+  const sendIr = (button) => {
+    setSending(`ir-${button}`);
+    api('/api/ir/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ remote: irRemote, button }),
+    })
+      .then((r) => setMsg(`✅ ${r.remote} → ${r.button}`))
+      .catch((e) => setMsg(`❌ ${e.message}`))
+      .finally(() => setSending(''));
+  };
+
+  const loadHome = async () => {
+    const list = await api('/api/smart-devices').catch(() => ({ devices: [] }));
+    setHome(list.devices || []);
+    const statuses = {};
+    await Promise.all((list.devices || []).map(async (d) => {
+      statuses[d.name] = await api(`/api/smart-devices/${encodeURIComponent(d.name)}/status`).catch(() => null);
+    }));
+    setHomeStatus(statuses);
+  };
+
+  const homeCmd = async (name, cmd) => {
+    setSending(`home-${name}`);
+    try {
+      await api('/api/device/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, ...cmd }),
+      });
+      setMsg(`✅ ${name} atualizado`);
+      const st = await api(`/api/smart-devices/${encodeURIComponent(name)}/status`).catch(() => null);
+      if (st) setHomeStatus((s) => ({ ...s, [name]: st }));
+    } catch (e) {
+      setMsg(`❌ ${e.message}`);
+    } finally {
+      setSending('');
+    }
+  };
 
   const loadThermo = () => {
     setSending('thermo');
@@ -112,7 +170,7 @@ export default function App() {
       const res = await api('/api/tv/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ command }),
+        body: JSON.stringify({ command, remote: tvRemote }),
       });
       setMsg(`✅ TV → ${res.button}`);
     } catch (e) {
@@ -127,8 +185,8 @@ export default function App() {
     setMsg('');
     try {
       const body = action === 'set'
-        ? { action, mode: acMode, temp: acTemp, fan: acFan }
-        : { action };
+        ? { action, mode: acMode, temp: acTemp, fan: acFan, remote: acRemote }
+        : { action, remote: acRemote };
       const res = await api('/api/ac/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -155,7 +213,7 @@ export default function App() {
         <p className="sub">Controle IR — TV & Ar Condicionado</p>
         {gateway && (
           <p className="gateway">
-            PCUIRN <span className={gateway.online ? 'on' : 'off'}>{gateway.online ? '● online' : '○ offline'}</span>
+            {gateway.name} <span className={gateway.online ? 'on' : 'off'}>{gateway.online ? '● online' : '○ offline'}</span>
           </p>
         )}
       </header>
@@ -163,6 +221,8 @@ export default function App() {
       <nav className="tabs">
         <button type="button" className={tab === 'tv' ? 'active' : ''} onClick={() => setTab('tv')}>📺 TV</button>
         <button type="button" className={tab === 'ac' ? 'active' : ''} onClick={() => setTab('ac')}>❄️ Ar</button>
+        <button type="button" className={tab === 'ir' ? 'active' : ''} onClick={() => setTab('ir')}>🎮 Controles</button>
+        <button type="button" className={tab === 'home' ? 'active' : ''} onClick={() => setTab('home')}>💡 Casa</button>
         <button type="button" className={tab === 'lock' ? 'active' : ''} onClick={() => setTab('lock')}>🔐 Fechadura</button>
         <button type="button" className={tab === 'vacuum' ? 'active' : ''} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
         <button type="button" className={tab === 'thermo' ? 'active' : ''} onClick={() => setTab('thermo')}>🌡️ Sensor</button>
@@ -170,6 +230,14 @@ export default function App() {
 
       {tab === 'tv' && (
         <RemotePanel title="Samsung TV" icon="📺">
+          <label className="remote-pick">
+            Controle
+            <select value={tvRemote} onChange={(e) => setTvRemote(e.target.value)}>
+              {(catalog.tv.remotes || [catalog.tv.remote]).map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </label>
           <div className="grid tv-power">
             <button type="button" className="power" disabled={!!sending} onClick={() => sendTv('power')}>
               {sending === 'tv-power' ? '...' : '⏻ Power'}
@@ -197,6 +265,14 @@ export default function App() {
 
       {tab === 'ac' && (
         <RemotePanel title={`Ar ${catalog.ac.brand}`} icon="❄️">
+          <label className="remote-pick">
+            Ar de qual cômodo
+            <select value={acRemote} onChange={(e) => setAcRemote(e.target.value)}>
+              {(catalog.ac.remotes || [catalog.ac.remote]).map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </label>
           <div className="grid ac-power">
             <button type="button" className="on" disabled={!!sending} onClick={() => sendAc('on')}>
               {sending === 'ac-on' ? '...' : '▶ Ligar'}
@@ -579,6 +655,88 @@ export default function App() {
                 alt={`Mapa da casa: ${vacRooms.length} cômodos (${vacRooms.map(r => r.room_name || `cômodo ${r.id}`).join(', ')})`} />
             )}
           </fieldset>
+        </RemotePanel>
+      )}
+
+      {tab === 'ir' && (
+        <RemotePanel title="Todos os Controles" icon="🎮">
+          <p className="hint">Escolha o aparelho — aparecem todos os botões reais do controle (ar, TV, aromatizador, receptor...)</p>
+          <label className="remote-pick">
+            Aparelho
+            <select value={irRemote} onChange={(e) => loadIrButtons(e.target.value)}>
+              <option value="">Escolha...</option>
+              {allRemotes.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+          <div className="grid ir-buttons">
+            {irButtons.map((b) => (
+              <button key={b.name} type="button" disabled={!!sending} onClick={() => sendIr(b.name)}>
+                {sending === `ir-${b.name}` ? '...' : (b.name || '').trim()}
+              </button>
+            ))}
+          </div>
+          {irRemote && !irButtons.length && !sending && <p className="hint">Nenhum botão cadastrado nesse controle.</p>}
+        </RemotePanel>
+      )}
+
+      {tab === 'home' && (
+        <RemotePanel title="Luzes e Tomadas" icon="💡">
+          <button type="button" className="apply" disabled={!!sending} onClick={loadHome}>
+            🔄 Atualizar estados
+          </button>
+          {home.map((d) => {
+            const st = homeStatus[d.name] || {};
+            const caps = d.capabilities || {};
+            const channels = caps.switches > 1 ? [1, 2] : [null];
+            return (
+              <fieldset key={d.deviceId}>
+                <legend>
+                  {d.name}{' '}
+                  <span className={d.online ? 'on' : 'off'}>{d.online ? '● online' : '○ offline'}</span>
+                </legend>
+                <div className="dev-actions">
+                  {channels.map((ch) => {
+                    const key = caps.switches > 1
+                      ? (ch === 1 ? 'main' : 'switch_2')
+                      : (d.category === 'light' ? 'switch_led' : 'main');
+                    const isOn = st[key];
+                    return (
+                      <button
+                        key={ch || 'main'}
+                        type="button"
+                        className={`toggle ${isOn ? 'on' : ''}`}
+                        disabled={!!sending || !d.online}
+                        aria-pressed={!!isOn}
+                        onClick={() => homeCmd(d.name, { on: !isOn, channel: ch })}
+                      >
+                        {caps.switches > 1 ? `Canal ${ch}` : isOn ? 'Ligado' : 'Desligado'}
+                      </button>
+                    );
+                  })}
+                </div>
+                {d.category === 'light' && (
+                  <div className="dev-light">
+                    <label>
+                      Brilho
+                      <input type="range" min="10" max="1000" defaultValue={st.bright || 500}
+                        onChange={(e) => homeCmd(d.name, { bright: Number(e.target.value) })} />
+                    </label>
+                    <label>
+                      Cor (quente ↔ frio)
+                      <input type="range" min="0" max="1000" defaultValue={st.temp || 500}
+                        onChange={(e) => homeCmd(d.name, { temp: Number(e.target.value) })} />
+                    </label>
+                  </div>
+                )}
+                {st.energy && (
+                  <p className="hint">⚡ {st.energy.powerW}W · {st.energy.voltageV}V</p>
+                )}
+              </fieldset>
+            );
+          })}
+          {!home.length && <p className="hint">Nenhum dispositivo encontrado.</p>}
         </RemotePanel>
       )}
 

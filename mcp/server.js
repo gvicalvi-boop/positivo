@@ -37,16 +37,52 @@ tool('tv_channel_down', 'Canal −', {}, () => service.sendTv('channel_down'));
 tool('tv_ok', 'Botão OK da TV', {}, () => service.sendTv('ok'));
 tool('tv_menu', 'Menu da TV', {}, () => service.sendTv('menu'));
 
+const AC_REMOTES = [
+  'Ar Condicionado sala', 'Ar Condicionado quarto', 'Ar Condicionado suíte master',
+  'Ar Condicionado escritório', 'Ar-condicionado Lívia',
+  'Fujitsu sala', 'fujitsu quarto', 'Fujitsu Livia', 'gree',
+];
+
 tool(
   'tv_send',
-  'Envia comando customizado da TV',
-  { command: z.enum(catalog.tv.commands.map((c) => c.id)).describe('ID do comando') },
-  ({ command }) => service.sendTv(command)
+  'Envia comando da TV. remote: "TV sala" (padrão), "TV 2", "tv Suíte master", "tv quarto", "net sala"',
+  {
+    command: z.enum(catalog.tv.commands.map((c) => c.id)).describe('ID do comando'),
+    remote: z.string().optional().describe('Nome do remoto (padrão "TV sala")'),
+  },
+  ({ command, remote }) => service.sendTv(command, remote || 'TV sala')
+);
+
+tool(
+  'ir_send',
+  'Envia qualquer botão de qualquer controle IR pelo nome (ex.: remote "Aromatizador" button "On off")',
+  {
+    remote: z.string().describe('Nome do remoto/dispositivo IR'),
+    button: z.string().describe('Nome do botão, como aparece na lista'),
+  },
+  ({ remote, button }) => service.sendIr(remote, button).then((r) => `${r.remote}: "${r.button}" enviado`)
+);
+
+tool(
+  'ir_buttons',
+  'Lista os botões disponíveis de um controle IR',
+  { remote: z.string().describe('Nome do remoto') },
+  ({ remote }) => service.getButtons(remote)
 );
 
 // ── Ar condicionado ─────────────────────────────
-tool('ac_power_on', 'Liga o ar condicionado', {}, () => service.sendAc({ action: 'on' }));
-tool('ac_power_off', 'Desliga o ar condicionado', {}, () => service.sendAc({ action: 'off' }));
+tool(
+  'ac_power_on',
+  'Liga o ar condicionado',
+  { remote: z.enum(AC_REMOTES).optional().describe('Remoto do cômodo (padrão "Ar Condicionado sala")') },
+  ({ remote }) => service.sendAc({ action: 'on', remote })
+);
+tool(
+  'ac_power_off',
+  'Desliga o ar condicionado',
+  { remote: z.enum(AC_REMOTES).optional() },
+  ({ remote }) => service.sendAc({ action: 'off', remote })
+);
 
 tool(
   'ac_set',
@@ -55,15 +91,19 @@ tool(
     mode: z.number().min(0).max(4).describe('0=frio 1=quente 2=ventilar 3=auto 4=seco'),
     temp: z.number().min(16).max(30).default(22).describe('Temperatura °C (ignorado no modo ventilar)'),
     fan: z.number().min(0).max(3).default(0).describe('0=auto 1=baixa 2=média 3=alta'),
+    remote: z.enum(AC_REMOTES).optional().describe('Remoto do cômodo (padrão "Ar Condicionado sala")'),
   },
-  ({ mode, temp, fan }) => service.sendAc({ action: 'set', mode, temp, fan })
+  ({ mode, temp, fan, remote }) => service.sendAc({ action: 'set', mode, temp, fan, remote })
 );
 
 tool(
   'ac_set_temperature',
   'Define temperatura do ar (modo frio, 22°C padrão)',
-  { temp: z.number().min(16).max(30).describe('Temperatura em °C') },
-  ({ temp }) => service.sendAc({ action: 'set', mode: 0, temp, fan: 0 })
+  {
+    temp: z.number().min(16).max(30).describe('Temperatura em °C'),
+    remote: z.enum(AC_REMOTES).optional(),
+  },
+  ({ temp, remote }) => service.sendAc({ action: 'set', mode: 0, temp, fan: 0, remote })
 );
 
 tool(
@@ -72,10 +112,11 @@ tool(
   {
     mode: z.enum(['cool', 'heat', 'fan', 'auto', 'dry']).describe('Modo do ar'),
     temp: z.number().min(16).max(30).optional().describe('Temperatura (não usar em fan)'),
+    remote: z.enum(AC_REMOTES).optional(),
   },
-  ({ mode, temp }) => {
+  ({ mode, temp, remote }) => {
     const map = { cool: 0, heat: 1, fan: 2, auto: 3, dry: 4 };
-    return service.sendAc({ action: 'set', mode: map[mode], temp: temp || 22, fan: 0 });
+    return service.sendAc({ action: 'set', mode: map[mode], temp: temp || 22, fan: 0, remote });
   }
 );
 

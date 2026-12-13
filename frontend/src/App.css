@@ -300,3 +300,50 @@ button.link {
 .thermo-big { display: flex; flex-direction: column; align-items: center; }
 .thermo-val { font-size: 2.6rem; font-weight: 700; color: #e6edf3; }
 .thermo-lab { font-size: 0.8rem; color: #8b98a5; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.remote-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: #8b98a5;
+  margin-bottom: 0.9rem;
+}
+.remote-pick select {
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  color: #e6edf3;
+  padding: 0.55rem 0.6rem;
+  font-size: 1rem;
+}
+.ir-buttons { max-height: 50vh; overflow-y: auto; }
+
+.dev-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+button.toggle {
+  flex: 1;
+  min-width: 7rem;
+  padding: 0.8rem;
+  background: #2d333b;
+  border: 1px solid #444c56;
+  border-radius: 8px;
+  color: #e7e9ea;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+button.toggle.on {
+  background: #1d4ed8;
+  border-color: #3b82f6;
+  font-weight: 700;
+}
+.dev-light { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.7rem; }
+.dev-light label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: #8b98a5;
+}
+.dev-light input[type='range'] { width: 100%; accent-color: #1d9bf0; }
+legend .on { color: #3fb950; font-size: 0.75rem; }
+legend .off { color: #8b98a5; font-size: 0.75rem; }
