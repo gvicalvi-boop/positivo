@@ -39,6 +39,7 @@ export default function App() {
   const [lockMembers, setLockMembers] = useState([]);
   const [lockPwds, setLockPwds] = useState([]);
   const [pwdForm, setPwdForm] = useState({ name: '', type: 'once', hours: '24' });
+  const [thermo, setThermo] = useState(null);
 
   const loadLockStatus = () =>
     api('/api/lock/status').then(setLock).catch(() => setLock(null));
@@ -95,6 +96,14 @@ export default function App() {
     if (tab === 'lock') { loadLockStatus(); loadLockPeople(); }
     if (tab === 'vacuum') loadVacuum();
   }, [tab]);
+
+  const loadThermo = () => {
+    setSending('thermo');
+    api('/api/thermo')
+      .then((r) => { setThermo(r.result); setMsg(r.stale ? `⚠️ Sensor não respondeu — mostrando última leitura` : '✅ Leitura atualizada'); })
+      .catch((e) => setMsg(`❌ ${e.message}`))
+      .finally(() => setSending(''));
+  };
 
   async function sendTv(command) {
     setSending(`tv-${command}`);
@@ -156,6 +165,7 @@ export default function App() {
         <button type="button" className={tab === 'ac' ? 'active' : ''} onClick={() => setTab('ac')}>❄️ Ar</button>
         <button type="button" className={tab === 'lock' ? 'active' : ''} onClick={() => setTab('lock')}>🔐 Fechadura</button>
         <button type="button" className={tab === 'vacuum' ? 'active' : ''} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
+        <button type="button" className={tab === 'thermo' ? 'active' : ''} onClick={() => setTab('thermo')}>🌡️ Sensor</button>
       </nav>
 
       {tab === 'tv' && (
@@ -569,6 +579,34 @@ export default function App() {
                 alt={`Mapa da casa: ${vacRooms.length} cômodos (${vacRooms.map(r => r.room_name || `cômodo ${r.id}`).join(', ')})`} />
             )}
           </fieldset>
+        </RemotePanel>
+      )}
+
+      {tab === 'thermo' && (
+        <RemotePanel title="Sensor de Temperatura" icon="🌡️">
+          <p className="hint">Sensor Xiaomi (Bluetooth) lido direto pelo Mac — sem app nem gateway. A leitura pode levar até 1 minuto.</p>
+          <button type="button" className="apply" disabled={sending === 'thermo'} onClick={loadThermo}>
+            {sending === 'thermo' ? 'Lendo sensor...' : '🔄 Atualizar leitura'}
+          </button>
+          {thermo && (
+            <div className="thermo-readout" role="status" aria-live="polite">
+              <div className="thermo-big">
+                <span className="thermo-val">{thermo.temp != null ? `${thermo.temp.toFixed(1)}°C` : '—'}</span>
+                <span className="thermo-lab">Temperatura</span>
+              </div>
+              <div className="thermo-big">
+                <span className="thermo-val">{thermo.hum != null ? `${thermo.hum.toFixed(0)}%` : '—'}</span>
+                <span className="thermo-lab">Umidade</span>
+              </div>
+            </div>
+          )}
+          {thermo && (
+            <dl className="vac-detail" style={{ marginTop: 10 }}>
+              {thermo.battery != null && <><dt>Bateria do sensor</dt><dd>{thermo.battery}%</dd></>}
+              {thermo.rssi != null && <><dt>Sinal Bluetooth</dt><dd>{thermo.rssi} dBm</dd></>}
+              <dt>Lida em</dt><dd>{new Date(thermo.at).toLocaleTimeString('pt-BR')}</dd>
+            </dl>
+          )}
         </RemotePanel>
       )}
 

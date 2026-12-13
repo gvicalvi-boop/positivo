@@ -290,3 +290,13 @@ button.link {
   padding: 0 0.2rem;
   text-decoration: underline;
 }
+
+.thermo-readout {
+  display: flex;
+  gap: 2rem;
+  justify-content: center;
+  margin-top: 1rem;
+}
+.thermo-big { display: flex; flex-direction: column; align-items: center; }
+.thermo-val { font-size: 2.6rem; font-weight: 700; color: #e6edf3; }
+.thermo-lab { font-size: 0.8rem; color: #8b98a5; text-transform: uppercase; letter-spacing: 0.05em; }

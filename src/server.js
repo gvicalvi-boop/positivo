@@ -249,6 +249,16 @@ app.post('/api/vacuum/set', async (req, res) => {
   }
 });
 
+app.get('/api/thermo', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.getThermo() });
+  } catch (err) {
+    const cached = service.getThermoCached();
+    if (cached) return res.json({ success: true, result: cached, stale: true, warning: err.message });
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/device/control', async (req, res) => {
   try {
     const { name, ...cmd } = req.body;
