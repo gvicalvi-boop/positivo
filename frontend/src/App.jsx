@@ -505,6 +505,17 @@ export default function App() {
           </fieldset>
 
           <fieldset className="vac-field">
+            <legend>Passadas</legend>
+            <div className="grid">
+              {[['1', 'Uma vez'], ['2', 'Duas vezes']].map(([v, label]) => (
+                <button key={v} type="button" className={String(vac?.cleanTimes) === v ? 'active-opt' : ''} disabled={!!sending}
+                  aria-pressed={String(vac?.cleanTimes) === v}
+                  onClick={() => vacuumSet('cleanTimes', +v)}>{label}</button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="vac-field">
             <legend>Nível de água (pano)</legend>
             <div className="grid">
               {[['0', 'Desligado'], ['1', 'Nível 1'], ['2', 'Nível 2'], ['3', 'Nível 3']].map(([v, label]) => (
