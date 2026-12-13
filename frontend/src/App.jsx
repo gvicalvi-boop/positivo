@@ -36,8 +36,21 @@ export default function App() {
   const [vacZones, setVacZones] = useState(null);
   const [mapTs, setMapTs] = useState(0);
 
+  const [lockMembers, setLockMembers] = useState([]);
+  const [lockPwds, setLockPwds] = useState([]);
+  const [pwdForm, setPwdForm] = useState({ name: '', type: 'once', hours: '24' });
+
   const loadLockStatus = () =>
     api('/api/lock/status').then(setLock).catch(() => setLock(null));
+
+  const loadLockPeople = async () => {
+    const [m, p] = await Promise.all([
+      api('/api/lock/members').catch(() => ({ members: [] })),
+      api('/api/lock/passwords?type=multiple').catch(() => ({ passwords: [] })),
+    ]);
+    setLockMembers(m.members || []);
+    setLockPwds(p.passwords || []);
+  };
 
   const loadVacuum = async () => {
     const [st, rm, zn] = await Promise.all([
@@ -79,7 +92,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tab === 'lock') loadLockStatus();
+    if (tab === 'lock') { loadLockStatus(); loadLockPeople(); }
     if (tab === 'vacuum') loadVacuum();
   }, [tab]);
 
@@ -271,6 +284,85 @@ export default function App() {
             </button>
           </div>
           <p className="hint">Para destrancar, alguém precisa acionar o pedido de abertura remota no teclado físico — o botão espera por ele por até 4 min.</p>
+
+          <fieldset className="vac-field">
+            <legend>Membros ({lockMembers.length})</legend>
+            <ul className="vac-rooms">
+              {lockMembers.map((m) => (
+                <li key={m.userId}>
+                  <strong>{m.name}</strong>
+                  {m.unlockList.length ? ` — ${m.unlockList.join(', ')}` : ' — sem métodos cadastrados'}
+                </li>
+              ))}
+              {!lockMembers.length && <li>Nenhum membro encontrado</li>}
+            </ul>
+          </fieldset>
+
+          <fieldset className="vac-field">
+            <legend>Senhas temporárias</legend>
+            <ul className="vac-rooms">
+              {lockPwds.map((p) => (
+                <li key={p.pwdId}>
+                  <strong>{p.name}</strong>
+                  {' — '}{new Date(p.gmtStart * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  {' até '}{new Date(p.gmtExpired * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                  {' '}<button type="button" className="link" disabled={!!sending} onClick={async () => {
+                    setSending(`pwd-rev-${p.pwdId}`); setMsg('');
+                    try {
+                      const r = await api('/api/lock/passwords/revoke', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ pwdId: p.pwdId }),
+                      });
+                      setMsg(`✅ Clear code gerado: ${r.clearPwd} — digite no teclado para apagar a senha`);
+                      loadLockPeople();
+                    } catch (e) { setMsg(`❌ ${e.message}`); }
+                    finally { setSending(''); }
+                  }}>revogar</button>
+                </li>
+              ))}
+              {!lockPwds.length && <li>Nenhuma senha com validade ativa</li>}
+            </ul>
+
+            <form className="pwd-form" onSubmit={async (e) => {
+              e.preventDefault();
+              setSending('pwd-create'); setMsg('');
+              try {
+                const now = Math.floor(Date.now() / 1000);
+                const hours = Math.max(1, Number(pwdForm.hours) || 24);
+                const r = await api('/api/lock/passwords', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    name: pwdForm.name.trim(),
+                    type: pwdForm.type,
+                    start: now,
+                    end: now + hours * 3600,
+                  }),
+                });
+                setMsg(`✅ Senha gerada: ${r.pwd} (válida até ${new Date(r.gmtExpired * 1000).toLocaleString('pt-BR')})`);
+                setPwdForm((f) => ({ ...f, name: '' }));
+                loadLockPeople();
+              } catch (e2) { setMsg(`❌ ${e2.message}`); }
+              finally { setSending(''); }
+            }}>
+              <input type="text" required maxLength={40} placeholder="Nome da senha (ex.: diarista)"
+                aria-label="Nome da senha"
+                value={pwdForm.name}
+                onChange={(e) => setPwdForm((f) => ({ ...f, name: e.target.value }))} />
+              <div className="grid">
+                <button type="button" className={pwdForm.type === 'once' ? 'active-opt' : ''} aria-pressed={pwdForm.type === 'once'}
+                  onClick={() => setPwdForm((f) => ({ ...f, type: 'once' }))}>Uso único</button>
+                <button type="button" className={pwdForm.type === 'multiple' ? 'active-opt' : ''} aria-pressed={pwdForm.type === 'multiple'}
+                  onClick={() => setPwdForm((f) => ({ ...f, type: 'multiple' }))}>Com validade</button>
+                <input type="number" min="1" max="720" required aria-label="Validade em horas"
+                  value={pwdForm.hours}
+                  onChange={(e) => setPwdForm((f) => ({ ...f, hours: e.target.value }))} />
+                <button type="submit" className="power" disabled={!!sending || !pwdForm.name.trim()}>
+                  {sending === 'pwd-create' ? 'Gerando...' : '🔑 Gerar senha'}
+                </button>
+              </div>
+              <p className="hint">"Uso único" abre uma vez (janela ~6h). "Com validade" reutiliza até o fim da janela — revogável via clear code no teclado.</p>
+            </form>
+          </fieldset>
         </RemotePanel>
       )}
 

@@ -98,6 +98,39 @@ tool(
     )
 );
 
+tool('lock_members', 'Lista os membros da fechadura (nome, contato, métodos de unlock por pessoa)', {}, () => service.getLockMembers());
+
+tool(
+  'lock_passwords',
+  'Lista senhas temporárias da fechadura. type: "multiple" (com validade, uso repetido) | "once" (uso único). status: 1=a usar, 2=usada, 3=expirada (default 0=todas)',
+  {
+    type: z.enum(['multiple', 'once']).default('multiple'),
+    status: z.number().min(0).max(3).default(0),
+  },
+  ({ type, status }) => service.getLockPasswords(type, status)
+);
+
+tool(
+  'lock_create_password',
+  'Gera senha temporária offline da fechadura. type "once" = uso único (janela ~6h fixa do servidor); "multiple" = reutilizável dentro da janela start→end. Retorna o código numérico para digitar no teclado.',
+  {
+    name: z.string().describe('Rótulo da senha, ex.: "diarista quarta"'),
+    type: z.enum(['once', 'multiple']).default('once'),
+    start: z.number().describe('Início da validade (epoch s)'),
+    end: z.number().describe('Fim da validade (epoch s)'),
+    mobile: z.string().optional(),
+    countryCode: z.string().default('55'),
+  },
+  (opts) => service.createLockPassword(opts)
+);
+
+tool(
+  'lock_revoke_password',
+  'Revoga uma senha temporária do tipo "multiple" pelo pwdId. Retorna um clear code — digitando-o no teclado a fechadura apaga a senha. Senhas "once" não revogam (expiram ou são usadas).',
+  { pwdId: z.string() },
+  ({ pwdId }) => service.revokeLockPassword(pwdId)
+);
+
 // ── Cenas ───────────────────────────────────────
 tool('list_scenes', 'Lista as cenas/automações da casa', {}, () =>
   service.getScenes().then((scenes) => scenes.map((s) => `- ${s.name} (${s.location})`).join('\n'))

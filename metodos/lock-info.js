@@ -2,7 +2,7 @@
 // Investigar a fechadura: info + status DPS.
 // Uso: node lock-info.js
 require('dotenv').config();
-const { getSession, api, listDevices, getDeviceStatus } = require('./lib/positivo-client');
+const { getSession, api, listDevices, getDeviceStatus } = require('../lib/positivo-client');
 
 async function main() {
   const sid = await getSession({ quiet: true });

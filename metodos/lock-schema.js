@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 require('dotenv').config();
-const { getSession, api, listDevices } = require('./lib/positivo-client');
+const { getSession, api, listDevices } = require('../lib/positivo-client');
 async function main() {
   const sid = await getSession({ quiet: true });
   const devices = await listDevices(sid);

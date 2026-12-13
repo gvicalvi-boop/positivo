@@ -99,6 +99,47 @@ app.post('/api/lock/unlock', async (req, res) => {
   }
 });
 
+app.get('/api/lock/members', async (req, res) => {
+  try {
+    res.json({ success: true, members: await service.getLockMembers() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/lock/passwords', async (req, res) => {
+  try {
+    const { type, status } = req.query;
+    res.json({ success: true, passwords: await service.getLockPasswords(type, status ? Number(status) : undefined) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/lock/passwords', async (req, res) => {
+  try {
+    const { name, type, start, end, mobile, countryCode } = req.body || {};
+    if (!name || !start || !end) {
+      return res.status(400).json({ success: false, error: 'name, start e end (epoch s) são obrigatórios' });
+    }
+    const result = await service.createLockPassword({ name, type, start, end, mobile, countryCode });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/lock/passwords/revoke', async (req, res) => {
+  try {
+    const { pwdId } = req.body || {};
+    if (!pwdId) return res.status(400).json({ success: false, error: 'pwdId é obrigatório' });
+    const result = await service.revokeLockPassword(pwdId);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/scenes', async (req, res) => {
   try {
     const scenes = await service.getScenes();
