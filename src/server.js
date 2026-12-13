@@ -294,6 +294,30 @@ app.post('/api/vacuum/zones', async (req, res) => {
   }
 });
 
+app.get('/api/vacuum/maps', async (req, res) => {
+  try {
+    res.json({ success: true, ...(await service.getVacuumMaps()) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/maps/use', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumSetMap(Number(req.body.id)) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/maps/delete', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumDeleteMap(Number(req.body.id)) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/vacuum/map', async (req, res) => {
   try {
     res.json({ success: true, ...(await service.getVacuumMap()) });

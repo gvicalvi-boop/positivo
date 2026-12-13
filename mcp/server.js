@@ -325,6 +325,22 @@ tool(
 
 tool('vacuum_map', 'Baixa e decodifica o mapa atual do aspirador (cômodos, base, origem). PNG salvo em storage/vacuum-map.png', {}, () => service.getVacuumMap());
 
+tool('vacuum_maps', 'Lista os mapas permanentes salvos no aspirador e qual está ativo', {}, () => service.getVacuumMaps());
+
+tool(
+  'vacuum_use_map',
+  'Ativa um mapa permanente pelo id (o aspirador precisa estar na base)',
+  { id: z.number().describe('map_id, vem de vacuum_maps') },
+  ({ id }) => service.vacuumSetMap(id)
+);
+
+tool(
+  'vacuum_delete_map',
+  'Apaga um mapa permanente pelo id (não pode ser o mapa ativo)',
+  { id: z.number().describe('map_id, vem de vacuum_maps') },
+  ({ id }) => service.vacuumDeleteMap(id)
+);
+
 // ── Sensor temperatura/umidade BLE (MJ_HT_V1) ──
 tool('thermo_read', 'Lê o sensor de temperatura/umidade Xiaomi via BLE (temp °C, umidade %, bateria, sinal). Leva até ~60s — o sensor anuncia em rajadas.', {}, () => service.getThermo());
 
