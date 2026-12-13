@@ -73,7 +73,7 @@ def decrypt_map(raw):
     return json.loads(zlib.decompress(pt))
 
 def render_png(m, path):
-    from PIL import Image
+    from PIL import Image, ImageDraw
     grid = zlib.decompress(base64.b64decode(m['map_data']))
     w, h = m['width'], m['height']
     pal = {0:(24,24,28), 1:(60,60,66), 3:(70,130,180), 4:(220,120,60), 5:(90,170,110), 6:(170,110,200)}
@@ -83,12 +83,25 @@ def render_png(m, path):
         for x in range(w):
             v = grid[y*w + x]
             px[x, y] = pal.get(v, (200,180,90) if 2 < v < 100 else (120,80,80))
+    res = m['resolution']; ox, oy = m['origin_x'], m['origin_y']
+    def to_px(x, y):
+        return ((x - ox) / res, (y - oy) / res)
     # dock
-    dx = int((m['pile_x'] - m['origin_x']) / m['resolution'])
-    dy = int((m['pile_y'] - m['origin_y']) / m['resolution'])
+    dx, dy = to_px(m['pile_x'], m['pile_y'])
     for a in range(-2,3):
         for b in range(-2,3):
-            if 0 <= dx+a < w and 0 <= dy+b < h: px[dx+a, dy+b] = (255,255,255)
+            if 0 <= int(dx)+a < w and 0 <= int(dy)+b < h: px[int(dx)+a, int(dy)+b] = (255,255,255)
+    # áreas restritas (vermelho translúcido) + paredes virtuais (linha vermelha)
+    overlay = Image.new('RGBA', (w, h), (0,0,0,0))
+    d = ImageDraw.Draw(overlay)
+    for r in m.get('fb_regions') or []:
+        fp = r.get('fb_point') or []
+        pts = [to_px(fp[i], fp[i+1]) for i in range(0, len(fp)-1, 2)]
+        if len(pts) >= 3: d.polygon(pts, fill=(255,60,60,90), outline=(255,60,60,220))
+    for wl in m.get('fb_walls') or []:
+        wp = wl.get('wall_points') or []
+        if len(wp) == 4: d.line([to_px(wp[0], wp[1]), to_px(wp[2], wp[3])], fill=(255,60,60,255), width=2)
+    img = Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
     img.save(path)
 
 def cmd_status(d):
@@ -123,6 +136,8 @@ def cmd_map(d, png_path):
     print(json.dumps({'mapId': m['map_id'], 'width': m['width'], 'height': m['height'],
                       'resolution': m['resolution'], 'origin': [m['origin_x'], m['origin_y']],
                       'dock': [m['pile_x'], m['pile_y']], 'rooms': rooms,
+                      'restricted': m.get('fb_regions') or [],
+                      'walls': m.get('fb_walls') or [],
                       'png': png_path or None}))
 
 def main():
@@ -143,10 +158,18 @@ def main():
             out[k] = json.loads(r[0]['value']) if r[0].get('code') == 0 else None
         print(json.dumps(out))
     elif cmd == 'setzones':
+        # Escrita local (miio set_properties) sempre dá timeout neste modelo;
+        # o caminho que funciona é prop/set via nuvem Xiaomi.
         res = []
+        c = cloud()
+        api = f'https://{COUNTRY}.api.io.mi.com/app/miotspec/prop/set'
         for piid, val in [(11, sys.argv[2]), (12, sys.argv[3])]:
+            if val in ('null', 'None', ''):
+                continue
             try:
-                res += d.send('set_properties', [{'did': f'z{piid}', 'siid': 2, 'piid': piid, 'value': val}])
+                r = json.loads(c.request(api, {'data': json.dumps(
+                    {'params': [{'did': DID, 'siid': 2, 'piid': piid, 'value': val}]})}))
+                res.append({'piid': piid, 'code': r['result'][0].get('code')})
             except Exception as e:
                 res.append({'piid': piid, 'error': str(e)[:100]})
         print(json.dumps(res))

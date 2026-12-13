@@ -178,13 +178,13 @@ tool('vacuum_zones', 'Áreas restritas e paredes virtuais atuais do mapa', {}, (
 
 tool(
   'vacuum_set_zones',
-  'Define áreas restritas/paredes virtuais (sobrescreve tudo). restricted = {"forbidden_regions":[...]}, walls = {"restricted_walls":[...]}',
+  'Define áreas restritas/paredes virtuais em coordenadas do mapa (mm). restricted = retângulos [[x1,y1,x2,y2],...] que o robô não pode aspirar; walls = linhas [[x1,y1,x2,y2],...] que ele não pode cruzar. Sobrescreve TODAS as zonas do tipo enviado; omita um campo para não alterá-lo.',
   {
-    restricted: z.object({ forbidden_regions: z.array(z.array(z.number())) }).optional(),
-    walls: z.object({ restricted_walls: z.array(z.array(z.number())) }).optional(),
+    restricted: z.array(z.array(z.number()).length(4)).optional(),
+    walls: z.array(z.array(z.number()).length(4)).optional(),
   },
   ({ restricted, walls }) =>
-    service.vacuumSetZones(restricted || { forbidden_regions: [] }, walls || { restricted_walls: [] }).then(() => 'zonas atualizadas')
+    service.vacuumSetZonesSimple(restricted ?? null, walls ?? null).then(() => 'zonas atualizadas')
 );
 
 tool('vacuum_map', 'Baixa e decodifica o mapa atual do aspirador (cômodos, base, origem). PNG salvo em storage/vacuum-map.png', {}, () => service.getVacuumMap());

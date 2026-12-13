@@ -163,11 +163,13 @@ app.get('/api/vacuum/zones', async (req, res) => {
 
 app.post('/api/vacuum/zones', async (req, res) => {
   try {
-    const { restricted, walls } = req.body || {};
-    const result = await service.vacuumSetZones(
-      restricted || { forbidden_regions: [] },
-      walls || { restricted_walls: [] }
-    );
+    const { restricted, walls, rects, lines } = req.body || {};
+    const result = (rects !== undefined || lines !== undefined)
+      ? await service.vacuumSetZonesSimple(rects ?? null, lines ?? null)
+      : await service.vacuumSetZones(
+          restricted || { forbidden_regions: [] },
+          walls || { restricted_walls: [] }
+        );
     res.json({ success: true, result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
