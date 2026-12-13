@@ -198,6 +198,26 @@ app.post('/api/scenes/delete', async (req, res) => {
   }
 });
 
+app.post('/api/scenes/action/delete', async (req, res) => {
+  try {
+    const { gid, ruleId, index } = req.body || {};
+    const removed = await service.removeSceneAction(Number(gid), ruleId, Number(index));
+    res.json({ success: true, removed: removed?.extraProperty?.keyName || removed?.actionExecutor });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/scenes/action/add', async (req, res) => {
+  try {
+    const { gid, ruleId, ...spec } = req.body || {};
+    const action = await service.addSceneAction(Number(gid), ruleId, spec);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/account', async (req, res) => {
   try {
     res.json({ success: true, ...(await service.getAccount()) });

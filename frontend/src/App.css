@@ -363,3 +363,6 @@ button.link.danger { color: #f85149; }
 .room-list { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; color: #e6edf3; }
 .room-list li { display: flex; align-items: center; gap: 0.4rem; }
 .room-list li.hint { color: #8b98a5; font-style: italic; }
+.scene-actions li { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.scene-actions li span { flex: 1; }
+.scene-add { display: flex; gap: 0.8rem; margin: 0.3rem 0 0.2rem; }

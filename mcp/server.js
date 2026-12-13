@@ -222,6 +222,25 @@ tool(
   ({ ruleId }) => service.deleteScene(ruleId).then(() => 'cena apagada')
 );
 
+tool(
+  'scene_action_remove',
+  'Remove uma ação de uma cena pelo índice (vem de scene_detail)',
+  { gid: z.number(), ruleId: z.string(), index: z.number() },
+  ({ gid, ruleId, index }) => service.removeSceneAction(gid, ruleId, index).then((a) => `removida: ${a?.extraProperty?.keyName || a?.actionExecutor}`)
+);
+
+tool(
+  'scene_action_add',
+  'Adiciona ação na cena. type: "delay" (seconds/minutes), "push" (notificação), "clone" (fromRuleId+actionIndex — copia ação de outra cena, ex.: botão IR)',
+  {
+    gid: z.number(), ruleId: z.string(),
+    type: z.enum(['delay', 'push', 'clone']),
+    seconds: z.number().optional(), minutes: z.number().optional(),
+    fromRuleId: z.string().optional(), actionIndex: z.number().optional(),
+  },
+  ({ gid, ruleId, ...spec }) => service.addSceneAction(gid, ruleId, spec).then(() => 'ação adicionada')
+);
+
 // ── Conta ───────────────────────────────────────
 tool('account_info', 'Configurações da conta: usuário, unidades, timezone, casas e cômodos', {}, () => service.getAccount());
 

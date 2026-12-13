@@ -124,8 +124,30 @@ export default function App() {
 
   const toggleSceneDetail = (s) => {
     if (sceneDetail[s.ruleId]) { setSceneDetail((d) => ({ ...d, [s.ruleId]: null })); return; }
+    loadSceneDetail(s);
+  };
+
+  const loadSceneDetail = (s) =>
     api(`/api/scenes/${s.ruleId}/detail?gid=${s.gid}`)
       .then((r) => setSceneDetail((d) => ({ ...d, [s.ruleId]: r.scene })))
+      .catch((e) => setMsg(`❌ ${e.message}`));
+
+  const sceneActionDel = (s, index, label) => {
+    if (!window.confirm(`Remover a ação "${label}" da cena "${s.name.trim()}"?`)) return;
+    api('/api/scenes/action/delete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gid: s.gid, ruleId: s.ruleId, index }),
+    })
+      .then(() => { setMsg(`🗑 ação removida`); loadSceneDetail(s); })
+      .catch((e) => setMsg(`❌ ${e.message}`));
+  };
+
+  const sceneActionAdd = (s, spec) => {
+    api('/api/scenes/action/add', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gid: s.gid, ruleId: s.ruleId, ...spec }),
+    })
+      .then(() => { setMsg(`✅ ação adicionada`); loadSceneDetail(s); })
       .catch((e) => setMsg(`❌ ${e.message}`));
   };
 
@@ -812,9 +834,38 @@ export default function App() {
                     }}>🗑</button>
                 </div>
                 {sceneDetail[s.ruleId] && (
-                  <ul className="scene-actions">
-                    {sceneDetail[s.ruleId].actions.map((a, i) => <li key={i}>{a}</li>)}
-                  </ul>
+                  <>
+                    <ul className="scene-actions">
+                      {sceneDetail[s.ruleId].actions.map((a, i) => (
+                        <li key={i}>
+                          <span>{i + 1}. {a}</span>
+                          <button type="button" className="link danger" title="Remover ação"
+                            onClick={() => sceneActionDel(s, i, a)}>🗑</button>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="scene-add">
+                      <button type="button" className="link"
+                        onClick={() => {
+                          const secs = window.prompt('Aguardar quantos segundos?', '30');
+                          if (secs != null) sceneActionAdd(s, { type: 'delay', seconds: Number(secs) % 60, minutes: Math.floor(Number(secs) / 60) });
+                        }}>+ delay</button>
+                      <button type="button" className="link"
+                        onClick={() => sceneActionAdd(s, { type: 'push' })}>+ notificação</button>
+                      <button type="button" className="link"
+                        onClick={() => {
+                          const outras = scenes.filter((o) => o.ruleId !== s.ruleId);
+                          const idx = window.prompt(`Copiar ação de qual cena?\n${outras.map((o, i) => `${i}: ${o.name.trim()}`).join('\n')}`, '0');
+                          if (idx == null) return;
+                          const src = outras[Number(idx)];
+                          if (!src) return;
+                          api(`/api/scenes/${src.ruleId}/detail?gid=${src.gid}`).then((r) => {
+                            const ai = window.prompt(`Qual ação copiar?\n${r.scene.actions.map((a, i) => `${i}: ${a}`).join('\n')}`, '0');
+                            if (ai != null) sceneActionAdd(s, { type: 'clone', fromRuleId: src.ruleId, actionIndex: Number(ai) });
+                          }).catch((e) => setMsg(`❌ ${e.message}`));
+                        }}>+ copiar ação</button>
+                    </div>
+                  </>
                 )}
               </li>
             ))}
