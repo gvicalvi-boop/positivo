@@ -13,3 +13,4 @@ coverage/
 .vscode/
 *.apk
 storage/*.pkl
+storage/vacuum-map.png
