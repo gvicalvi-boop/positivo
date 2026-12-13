@@ -230,9 +230,15 @@ def cmd_map(d, png_path):
     try:
         cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   '..', 'storage', 'vacuum-map-grid.json')
+        sub_rooms = []
+        try:
+            sub_rooms = json.load(open(cache_path)).get('subRooms') or []
+        except Exception:
+            pass
         json.dump({'mapId': m['map_id'], 'width': m['width'], 'height': m['height'],
                    'resolution': m['resolution'], 'origin': [m['origin_x'], m['origin_y']],
                    'dock': [m['pile_x'], m['pile_y']], 'rooms': rooms,
+                   'subRooms': sub_rooms,
                    'grid': base64.b64encode(grid).decode()},
                   open(cache_path, 'w'))
     except Exception:
