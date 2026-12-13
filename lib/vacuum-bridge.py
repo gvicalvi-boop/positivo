@@ -57,6 +57,15 @@ def cloud():
     c.cuser_id = st['cuser_id']; c.pass_token = st['pass_token']; c.service_token = st['service_token']
     return c
 
+# Props bool no spec (o firmware rejeita int nessas)
+BOOL_PROPS = {(2, 17), (2, 21), (6, 6), (6, 7), (6, 11)}
+
+def cloud_prop_set(siid, piid, value):
+    api = f'https://{COUNTRY}.api.io.mi.com/app/miotspec/prop/set'
+    r = json.loads(cloud().request(api, {'data': json.dumps(
+        {'params': [{'did': DID, 'siid': siid, 'piid': piid, 'value': value}]})}))
+    return r['result'][0].get('code')
+
 def map_bytes(obj_name):
     api = f'https://{COUNTRY}.api.io.mi.com/app/v2/home/get_interim_file_url_pro'
     resp = json.loads(cloud().request(api, {'data': json.dumps({'obj_name': obj_name})}))
@@ -197,7 +206,27 @@ def main():
     elif cmd == 'get':
         print(json.dumps(d.get_property_by(int(sys.argv[2]), int(sys.argv[3]))))
     elif cmd == 'set':
-        print(json.dumps(d.set_property_by(int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]))))
+        siid, piid = int(sys.argv[2]), int(sys.argv[3])
+        val = int(sys.argv[4])
+        if (siid, piid) in BOOL_PROPS:
+            val = bool(val)
+        res = d.set_property_by(siid, piid, val)
+        # Firmware pode ACKar (code 0) e não aplicar — confere readback,
+        # e se não colou repete via nuvem (mesmo caminho das zonas).
+        try:
+            got = d.get_property_by(siid, piid)[0].get('value')
+        except Exception:
+            got = None
+        out = {'local': res, 'applied': got == val, 'value': got}
+        if got != val:
+            try:
+                out['cloud'] = cloud_prop_set(siid, piid, val)
+                got2 = d.get_property_by(siid, piid)[0].get('value')
+                out['applied'] = got2 == val
+                out['value'] = got2
+            except Exception as e:
+                out['cloudError'] = str(e)[:120]
+        print(json.dumps(out))
     elif cmd == 'action':
         params = json.loads(sys.argv[4]) if len(sys.argv) > 4 else []
         print(json.dumps(d.call_action_by(int(sys.argv[2]), int(sys.argv[3]), params)))

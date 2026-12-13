@@ -164,12 +164,19 @@ tool(
 
 tool(
   'vacuum_set',
-  'Ajusta aspirador: suction 1-4 (silêncio→máx), water 0-3 (água do pano), mode 1-4, sweepMopType 1-4 (varre/pano/ambos)',
+  'Ajusta aspirador: suction 1-4, water 0-3, mode 1-4, sweepMopType 1-4, cleanTimes 1-2, edgeSwing/edgeSweepFreq (cantos: 0/1, freq 1-2), carpetMethod 0-2, carpetDiscriminate 0/1, volume 0-100, carpetBoost/carpetAvoidance/sweepBreakSwitch 0/1',
   {
-    prop: z.enum(['suction', 'water', 'mode', 'sweepMopType', 'carpetBoost']),
+    prop: z.enum([
+      'suction', 'water', 'mode', 'sweepMopType', 'cleanTimes',
+      'edgeSwing', 'edgeSweepFreq', 'carpetMethod', 'carpetDiscriminate',
+      'volume', 'carpetBoost', 'carpetAvoidance', 'sweepBreakSwitch',
+    ]),
     value: z.number(),
   },
-  ({ prop, value }) => service.vacuumSet(prop, value).then(() => `${prop}=${value} enviado`)
+  ({ prop, value }) =>
+    service.vacuumSet(prop, value).then((r) =>
+      r?.applied === false ? `${prop}=${value} enviado mas NÃO aplicado (${JSON.stringify(r).slice(0, 120)})` : `${prop}=${value} enviado`
+    )
 );
 
 tool('vacuum_rooms', 'Lista os cômodos mapeados do aspirador (id, nome, config por cômodo)', {}, () => service.getVacuumRooms());
