@@ -267,6 +267,9 @@ def main():
     if cmd == 'status': cmd_status(d)
     elif cmd == 'get':
         print(json.dumps(d.get_property_by(int(sys.argv[2]), int(sys.argv[3]))))
+    elif cmd == 'getany':
+        # Leitura com fallback nuvem (LAN às vezes devolve binário corrompido)
+        print(json.dumps(get_prop_any(d, int(sys.argv[2]), int(sys.argv[3]))))
     elif cmd == 'set':
         siid, piid = int(sys.argv[2]), int(sys.argv[3])
         val = int(sys.argv[4])
