@@ -274,18 +274,25 @@ def main():
         siid, piid = int(sys.argv[2]), int(sys.argv[3])
         raw = sys.argv[4]
         val = raw.lower() in ('1', 'true') if (siid, piid) in BOOL_PROPS else int(raw)
-        res = d.set_property_by(siid, piid, val)
-        # Firmware pode ACKar (code 0) e não aplicar — confere readback,
-        # e se não colou repete via nuvem (mesmo caminho das zonas).
         try:
-            got = d.get_property_by(siid, piid)[0].get('value')
-        except Exception:
-            got = None
-        out = {'local': res, 'applied': got == val, 'value': got}
-        if got != val:
+            res = d.set_property_by(siid, piid, val)
+            # Firmware pode ACKar (code 0) e não aplicar — confere readback,
+            # e se não colou repete via nuvem (mesmo caminho das zonas).
+            try:
+                got = d.get_property_by(siid, piid)[0].get('value')
+            except Exception:
+                got = None
+            out = {'local': res, 'applied': got == val, 'value': got}
+        except Exception as e:
+            # Robô dormindo não responde LAN — vai direto pra nuvem.
+            out = {'localError': str(e)[:120], 'applied': False}
+        if not out['applied']:
             try:
                 out['cloud'] = cloud_prop_set(siid, piid, val)
-                got2 = d.get_property_by(siid, piid)[0].get('value')
+                try:
+                    got2 = d.get_property_by(siid, piid)[0].get('value')
+                except Exception:
+                    got2 = None
                 out['applied'] = got2 == val
                 out['value'] = got2
             except Exception as e:
