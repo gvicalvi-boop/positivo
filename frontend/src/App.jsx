@@ -57,12 +57,16 @@ export default function App() {
     api('/api/lock/status').then(setLock).catch(() => setLock(null));
 
   const loadLockPeople = async () => {
-    const [m, p] = await Promise.all([
+    const [m, pOnce, pMult] = await Promise.all([
       api('/api/lock/members').catch(() => ({ members: [] })),
+      api('/api/lock/passwords?type=once').catch(() => ({ passwords: [] })),
       api('/api/lock/passwords?type=multiple').catch(() => ({ passwords: [] })),
     ]);
+    const now = Date.now() / 1000;
+    const pwds = [...(pOnce.passwords || []), ...(pMult.passwords || [])]
+      .filter((p) => p.gmtExpired > now);
     setLockMembers(m.members || []);
-    setLockPwds(p.passwords || []);
+    setLockPwds(pwds);
   };
 
   const loadVacuum = async () => {
@@ -429,7 +433,7 @@ export default function App() {
               {sending === 'lock-unlock' ? 'Aguardando pedido...' : '🔓 Destrancar'}
             </button>
           </div>
-          <p className="hint">Para destrancar, alguém precisa acionar o pedido de abertura remota no teclado físico — o botão espera por ele por até 4 min.</p>
+          <p className="hint">Destrancar só funciona quando alguém aciona o pedido de abertura no teclado físico — o botão espera por ele por até 4 min. Para deixar alguém entrar sem campainha, gere uma senha abaixo e envie para a pessoa digitar.</p>
 
           <fieldset className="vac-field">
             <legend>Membros ({lockMembers.length})</legend>
@@ -445,14 +449,15 @@ export default function App() {
           </fieldset>
 
           <fieldset className="vac-field">
-            <legend>Senhas temporárias</legend>
+            <legend>Senhas para visitantes</legend>
             <ul className="vac-rooms">
               {lockPwds.map((p) => (
                 <li key={p.pwdId}>
                   <strong>{p.name}</strong>
+                  {` — ${p.type === 'once' ? 'uso único' : 'reutilizável'}`}
                   {' — '}{new Date(p.gmtStart * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                   {' até '}{new Date(p.gmtExpired * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                  {' '}<button type="button" className="link" disabled={!!sending} onClick={async () => {
+                  {p.type !== 'once' && <button type="button" className="link" disabled={!!sending} onClick={async () => {
                     setSending(`pwd-rev-${p.pwdId}`); setMsg('');
                     try {
                       const r = await api('/api/lock/passwords/revoke', {
@@ -463,7 +468,7 @@ export default function App() {
                       loadLockPeople();
                     } catch (e) { setMsg(`❌ ${e.message}`); }
                     finally { setSending(''); }
-                  }}>revogar</button>
+                  }}>revogar</button>}
                 </li>
               ))}
               {!lockPwds.length && <li>Nenhuma senha com validade ativa</li>}
@@ -499,9 +504,11 @@ export default function App() {
                   onClick={() => setPwdForm((f) => ({ ...f, type: 'once' }))}>Uso único</button>
                 <button type="button" className={pwdForm.type === 'multiple' ? 'active-opt' : ''} aria-pressed={pwdForm.type === 'multiple'}
                   onClick={() => setPwdForm((f) => ({ ...f, type: 'multiple' }))}>Com validade</button>
-                <input type="number" min="1" max="720" required aria-label="Validade em horas"
-                  value={pwdForm.hours}
-                  onChange={(e) => setPwdForm((f) => ({ ...f, hours: e.target.value }))} />
+                {pwdForm.type === 'multiple' && (
+                  <input type="number" min="1" max="720" required aria-label="Validade em horas"
+                    value={pwdForm.hours}
+                    onChange={(e) => setPwdForm((f) => ({ ...f, hours: e.target.value }))} />
+                )}
                 <button type="submit" className="power" disabled={!!sending || !pwdForm.name.trim()}>
                   {sending === 'pwd-create' ? 'Gerando...' : '🔑 Gerar senha'}
                 </button>
