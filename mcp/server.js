@@ -379,6 +379,20 @@ tool(
 tool('vacuum_room_configs', 'Configuração por cômodo lida via get-room-configs (versão 2 do room_attrs)', {}, () => service.vacuumRoomConfigs());
 
 tool(
+  'vacuum_room_set',
+  'Altera config de um cômodo do mapa: fan_level (sucção 1-4), water_level (água 0-3), clean_times (1-2), mop_mode (0-2), on (bool). Regrava a tabela inteira — seguro.',
+  {
+    id: z.number().int().describe('room_id'),
+    fan_level: z.number().int().min(1).max(4).optional(),
+    water_level: z.number().int().min(0).max(3).optional(),
+    clean_times: z.number().int().min(1).max(2).optional(),
+    mop_mode: z.number().int().min(0).max(2).optional(),
+    on: z.boolean().optional(),
+  },
+  ({ id, ...patch }) => service.vacuumSetRoomConfig(id, patch)
+);
+
+tool(
   'vacuum_zone_clean',
   'Inicia limpeza por zona retangular em coordenadas do mapa (mm): rects [[x1,y1,x2,y2],...]',
   { rects: z.array(z.array(z.number()).length(4)) },

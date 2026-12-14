@@ -371,6 +371,15 @@ app.get('/api/vacuum/room-configs', async (req, res) => {
   }
 });
 
+app.post('/api/vacuum/rooms/config', async (req, res) => {
+  try {
+    const { id, ...patch } = req.body || {};
+    res.json({ success: true, result: await service.vacuumSetRoomConfig(Number(id), patch) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/vacuum/zone-clean', async (req, res) => {
   try {
     res.json({ success: true, result: await service.vacuumZoneClean(req.body?.rects) });

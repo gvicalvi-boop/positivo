@@ -703,7 +703,41 @@ export default function App() {
             <ul className="vac-rooms">
               {vacRooms.map((r) => (
                 <li key={r.id}>
-                  <span>Cômodo {r.id}{r.room_name ? ` — ${r.room_name}` : ''} · sucção {r.fan_level} · água {r.water_level}</span>
+                  <span>
+                    Cômodo {r.id}{r.room_name ? ` — ${r.room_name}` : ''}
+                    <span className="vac-room-cfg">
+                      <label>
+                        Sucção
+                        <select value={r.fan_level} disabled={!!sending}
+                          aria-label={`Sucção de ${r.room_name || `cômodo ${r.id}`}`}
+                          onChange={async (e) => {
+                            setSending(`vac-roomcfg-${r.id}`); setMsg('');
+                            try {
+                              await api('/api/vacuum/rooms/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, fan_level: +e.target.value }) });
+                              setMsg(`✅ sucção de ${r.room_name || `cômodo ${r.id}`} → ${e.target.value}`);
+                            } catch (err) { setMsg(`❌ ${err.message}`); }
+                            finally { setSending(''); loadVacuum(); }
+                          }}>
+                          {[['1', 'Silêncio'], ['2', 'Básica'], ['3', 'Forte'], ['4', 'Máxima']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        Água
+                        <select value={r.water_level} disabled={!!sending}
+                          aria-label={`Água de ${r.room_name || `cômodo ${r.id}`}`}
+                          onChange={async (e) => {
+                            setSending(`vac-roomcfg-${r.id}`); setMsg('');
+                            try {
+                              await api('/api/vacuum/rooms/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, water_level: +e.target.value }) });
+                              setMsg(`✅ água de ${r.room_name || `cômodo ${r.id}`} → ${e.target.value}`);
+                            } catch (err) { setMsg(`❌ ${err.message}`); }
+                            finally { setSending(''); loadVacuum(); }
+                          }}>
+                          {[['0', 'Desligada'], ['1', 'Nível 1'], ['2', 'Nível 2'], ['3', 'Nível 3']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select>
+                      </label>
+                    </span>
+                  </span>
                   <span>
                     <button type="button" className="link" title="Limpar este cômodo" aria-label={`Limpar ${r.room_name || `cômodo ${r.id}`}`} disabled={!!sending}
                       onClick={async () => {

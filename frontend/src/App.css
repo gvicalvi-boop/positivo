@@ -368,3 +368,6 @@ button.link.danger { color: #f85149; }
 .scene-add { display: flex; gap: 0.8rem; margin: 0.3rem 0 0.2rem; }
 .vac-rooms li { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
 .vac-rooms li span:first-child { flex: 1; }
+.vac-room-cfg { display: flex; gap: 0.7rem; align-items: center; margin-top: 0.25rem; flex-wrap: wrap; }
+.vac-room-cfg label { display: flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; color: #8b98a5; }
+.vac-room-cfg select { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; padding: 0.3rem 0.4rem; font-size: 0.9rem; }
