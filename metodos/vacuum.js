@@ -51,6 +51,12 @@ const PROPS_CLI = { suction: 'suction', water: 'water', mode: 'mode', sweepmop: 
       console.log(JSON.stringify(await v.systemInfo(), null, 1));
     } else if (cmd === 'history') {
       console.log(JSON.stringify(await v.history(), null, 1));
+    } else if (cmd === 'voices') {
+      console.log(JSON.stringify({ voices: v.voices(), status: await v.voiceStatus() }, null, 1));
+    } else if (cmd === 'voice') {
+      console.log(JSON.stringify(await v.downloadVoice(rest[0]), null, 1));
+    } else if (cmd === 'zoneconfigs') {
+      console.log(JSON.stringify(await v.getZoneConfigs(rest[0] ? JSON.parse(rest[0]) : []), null, 1));
     } else if (cmd in v.ACTIONS) {
       console.log(cmd, '->', JSON.stringify(await v.action(cmd, rest.length ? JSON.parse(rest[0]) : undefined)));
     } else if (cmd in PROPS_CLI) {

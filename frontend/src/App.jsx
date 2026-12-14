@@ -275,18 +275,19 @@ export default function App() {
         )}
       </header>
 
-      <nav className="tabs">
-        <button type="button" className={tab === 'tv' ? 'active' : ''} onClick={() => setTab('tv')}>📺 TV</button>
-        <button type="button" className={tab === 'ac' ? 'active' : ''} onClick={() => setTab('ac')}>❄️ Ar</button>
-        <button type="button" className={tab === 'ir' ? 'active' : ''} onClick={() => setTab('ir')}>🎮 Controles</button>
-        <button type="button" className={tab === 'home' ? 'active' : ''} onClick={() => setTab('home')}>💡 Casa</button>
-        <button type="button" className={tab === 'scenes' ? 'active' : ''} onClick={() => setTab('scenes')}>🎬 Cenas</button>
-        <button type="button" className={tab === 'account' ? 'active' : ''} onClick={() => setTab('account')}>⚙️ Conta</button>
-        <button type="button" className={tab === 'lock' ? 'active' : ''} onClick={() => setTab('lock')}>🔐 Fechadura</button>
-        <button type="button" className={tab === 'vacuum' ? 'active' : ''} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
-        <button type="button" className={tab === 'thermo' ? 'active' : ''} onClick={() => setTab('thermo')}>🌡️ Sensor</button>
+      <nav className="tabs" aria-label="Seções">
+        <button type="button" className={tab === 'tv' ? 'active' : ''} aria-pressed={tab === 'tv'} onClick={() => setTab('tv')}>📺 TV</button>
+        <button type="button" className={tab === 'ac' ? 'active' : ''} aria-pressed={tab === 'ac'} onClick={() => setTab('ac')}>❄️ Ar</button>
+        <button type="button" className={tab === 'ir' ? 'active' : ''} aria-pressed={tab === 'ir'} onClick={() => setTab('ir')}>🎮 Controles</button>
+        <button type="button" className={tab === 'home' ? 'active' : ''} aria-pressed={tab === 'home'} onClick={() => setTab('home')}>💡 Casa</button>
+        <button type="button" className={tab === 'scenes' ? 'active' : ''} aria-pressed={tab === 'scenes'} onClick={() => setTab('scenes')}>🎬 Cenas</button>
+        <button type="button" className={tab === 'account' ? 'active' : ''} aria-pressed={tab === 'account'} onClick={() => setTab('account')}>⚙️ Conta</button>
+        <button type="button" className={tab === 'lock' ? 'active' : ''} aria-pressed={tab === 'lock'} onClick={() => setTab('lock')}>🔐 Fechadura</button>
+        <button type="button" className={tab === 'vacuum' ? 'active' : ''} aria-pressed={tab === 'vacuum'} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
+        <button type="button" className={tab === 'thermo' ? 'active' : ''} aria-pressed={tab === 'thermo'} onClick={() => setTab('thermo')}>🌡️ Sensor</button>
       </nav>
 
+      <main>
       {tab === 'tv' && (
         <RemotePanel title="Samsung TV" icon="📺">
           <label className="remote-pick">
@@ -310,14 +311,14 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="dpad">
-            <button type="button" className="dpad-btn" disabled={!!sending} onClick={() => sendTv('nav_up')}>↑</button>
+          <div className="dpad" role="group" aria-label="Navegação da TV">
+            <button type="button" className="dpad-btn" aria-label="Cima" disabled={!!sending} onClick={() => sendTv('nav_up')}>↑</button>
             <div className="dpad-mid">
-              <button type="button" className="dpad-btn" disabled={!!sending} onClick={() => sendTv('nav_left')}>←</button>
+              <button type="button" className="dpad-btn" aria-label="Esquerda" disabled={!!sending} onClick={() => sendTv('nav_left')}>←</button>
               <button type="button" className="dpad-btn ok" disabled={!!sending} onClick={() => sendTv('ok')}>OK</button>
-              <button type="button" className="dpad-btn" disabled={!!sending} onClick={() => sendTv('nav_right')}>→</button>
+              <button type="button" className="dpad-btn" aria-label="Direita" disabled={!!sending} onClick={() => sendTv('nav_right')}>→</button>
             </div>
-            <button type="button" className="dpad-btn" disabled={!!sending} onClick={() => sendTv('nav_down')}>↓</button>
+            <button type="button" className="dpad-btn" aria-label="Baixo" disabled={!!sending} onClick={() => sendTv('nav_down')}>↓</button>
           </div>
         </RemotePanel>
       )}
@@ -900,19 +901,20 @@ export default function App() {
                   >
                     {s.enabled ? 'Ativa' : 'Inativa'}
                   </button>
-                  <button type="button" className="scene-name" onClick={() => toggleSceneDetail(s)}>
+                  <button type="button" className="scene-name" onClick={() => toggleSceneDetail(s)}
+                    aria-expanded={!!sceneDetail[s.ruleId]}>
                     {s.name.trim()}
                     <span className="scene-sub">{s.actions} ações · {s.location}</span>
                   </button>
-                  <button type="button" className="link" title="Disparar agora"
+                  <button type="button" className="link" title="Disparar agora" aria-label={`Disparar ${s.name.trim()} agora`}
                     disabled={sending === `scene-${s.ruleId}`}
                     onClick={() => sceneAct('/api/scenes/run', { name: s.name }, `▶ ${s.name.trim()} disparada`)}>▶</button>
-                  <button type="button" className="link" title="Renomear"
+                  <button type="button" className="link" title="Renomear" aria-label={`Renomear ${s.name.trim()}`}
                     onClick={() => {
                       const name = window.prompt('Novo nome da cena:', s.name.trim());
                       if (name && name !== s.name.trim()) sceneAct('/api/scenes/rename', { ruleId: s.ruleId, gid: s.gid, name }, `✅ renomeada para "${name}"`);
                     }}>✎</button>
-                  <button type="button" className="link danger" title="Apagar cena"
+                  <button type="button" className="link danger" title="Apagar cena" aria-label={`Apagar cena ${s.name.trim()}`}
                     disabled={sending === `scene-${s.ruleId}`}
                     onClick={() => {
                       if (window.confirm(`Apagar a cena "${s.name.trim()}"?`)) sceneAct('/api/scenes/delete', { ruleId: s.ruleId }, `🗑 ${s.name.trim()} apagada`);
@@ -924,7 +926,7 @@ export default function App() {
                       {sceneDetail[s.ruleId].actions.map((a, i) => (
                         <li key={i}>
                           <span>{i + 1}. {a}</span>
-                          <button type="button" className="link danger" title="Remover ação"
+                          <button type="button" className="link danger" title="Remover ação" aria-label={`Remover ação ${i + 1} de ${s.name.trim()}`}
                             onClick={() => sceneActionDel(s, i, a)}>🗑</button>
                         </li>
                       ))}
@@ -983,7 +985,7 @@ export default function App() {
             <fieldset key={h.gid}>
               <legend>
                 {h.name}
-                <button type="button" className="link" onClick={() => {
+                <button type="button" className="link" aria-label={`Renomear casa ${h.name}`} onClick={() => {
                   const name = window.prompt('Nome da casa:', h.name);
                   if (name) accountAct('/api/account/home', { gid: h.gid, name }, `✅ casa → "${name}"`);
                 }}> ✎</button>
@@ -1037,6 +1039,7 @@ export default function App() {
         </RemotePanel>
       )}
 
+      </main>
       {msg && <p className="toast" role="status" aria-live="polite">{msg}</p>}
     </div>
   );

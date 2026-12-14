@@ -312,12 +312,13 @@ tool(
 
 tool(
   'vacuum_set',
-  'Ajusta aspirador: suction 1-4, water 0-3, mode 1-4, sweepMopType 1-4, cleanTimes 1-2, edgeSwing/edgeSweepFreq (cantos: 0/1, freq 1-2), carpetMethod 0-2, carpetDiscriminate 0/1, volume 0-100, carpetBoost/carpetAvoidance/sweepBreakSwitch 0/1',
+  'Ajusta aspirador: suction 1-4, water 0-3, mode 1-4, sweepMopType 1-4, cleanTimes 1-2, edgeSwing/edgeSweepFreq (cantos: 0/1, freq 1-2), carpetMethod 0-2, carpetDiscriminate 0/1, volume 0-100, carpetBoost/carpetAvoidance/sweepBreakSwitch 0/1, dndSwitch/alarm/lock/mapControlSwitch 0|1, dndTime (janela de tempo codificada), sweepType 1-9',
   {
     prop: z.enum([
       'suction', 'water', 'mode', 'sweepMopType', 'cleanTimes',
       'edgeSwing', 'edgeSweepFreq', 'carpetMethod', 'carpetDiscriminate',
       'volume', 'carpetBoost', 'carpetAvoidance', 'sweepBreakSwitch',
+      'dndSwitch', 'dndTime', 'sweepType', 'alarm', 'lock', 'mapControlSwitch',
     ]),
     value: z.number(),
   },
@@ -476,6 +477,18 @@ tool(
 tool('vacuum_system', 'Info de sistema do aspirador via get-system-info', {}, () => service.vacuumSystemInfo());
 
 tool('vacuum_history', 'Histórico de limpezas do aspirador (clean-record)', {}, () => service.vacuumHistory());
+
+tool('vacuum_voices', 'Lista os pacotes de voz disponíveis (15 idiomas, incl. Português Brasil) e o status atual de voz/download', {}, async () => ({
+  voices: service.vacuumVoices(),
+  status: await service.vacuumVoiceStatus(),
+}));
+
+tool(
+  'vacuum_voice_set',
+  'Baixa e aplica um pacote de voz pelo código (ex.: BR_PT, EN, ES, DE). download-voice com [nome,url,md5]',
+  { code: z.string().describe('código da voz, vem de vacuum_voices') },
+  ({ code }) => service.vacuumDownloadVoice(code)
+);
 
 // ── Sensor temperatura/umidade BLE (MJ_HT_V1) ──
 tool('thermo_read', 'Lê o sensor de temperatura/umidade Xiaomi via BLE (temp °C, umidade %, bateria, sinal). Leva até ~60s — o sensor anuncia em rajadas.', {}, () => service.getThermo());

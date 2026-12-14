@@ -490,6 +490,30 @@ app.get('/api/vacuum/history', async (req, res) => {
   }
 });
 
+app.get('/api/vacuum/voices', async (req, res) => {
+  try {
+    res.json({ success: true, result: { voices: service.vacuumVoices(), status: await service.vacuumVoiceStatus() } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/voice', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumDownloadVoice(req.body?.code) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/zone-configs', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumZoneConfigs(req.body?.ids) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/vacuum/map', async (req, res) => {
   try {
     res.json({ success: true, ...(await service.getVacuumMap()) });
