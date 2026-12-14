@@ -363,6 +363,124 @@ app.post('/api/vacuum/maps/delete', async (req, res) => {
   }
 });
 
+app.get('/api/vacuum/room-configs', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumRoomConfigs() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/zone-clean', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumZoneClean(req.body?.rects) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/rooms/split', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumSplitRoom(Number(req.body?.id), req.body?.line) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/rooms/merge', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumMergeRooms(req.body?.ids) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/maps/rename', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumSetMapName(Number(req.body?.id), req.body?.name) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/maps/save', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumSaveMap() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/schedules', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumSchedules() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/schedules', async (req, res) => {
+  try {
+    const { op, schedule, id } = req.body || {};
+    const result = op === 'add' ? await service.vacuumAddSchedule(schedule)
+      : op === 'edit' ? await service.vacuumEditSchedule(schedule)
+      : op === 'delete' ? await service.vacuumDelSchedule(id)
+      : (() => { throw new Error('op: add|edit|delete') })();
+    res.json({ success: true, result });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/dnd', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumDnd() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/dnd', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumSetDnd(req.body?.on) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/consumables/reset', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumResetConsumable(req.body?.which) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/vacuum/remote', async (req, res) => {
+  try {
+    const { dir } = req.body || {};
+    res.json({ success: true, result: dir ? await service.vacuumRemoteDrive(dir) : await service.vacuumRemoteEnter() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/system', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumSystemInfo() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/vacuum/history', async (req, res) => {
+  try {
+    res.json({ success: true, result: await service.vacuumHistory() });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/vacuum/map', async (req, res) => {
   try {
     res.json({ success: true, ...(await service.getVacuumMap()) });

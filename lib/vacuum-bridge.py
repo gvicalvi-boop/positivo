@@ -58,7 +58,7 @@ def cloud():
     return c
 
 # Props bool no spec (o firmware rejeita int nessas)
-BOOL_PROPS = {(2, 17), (2, 21), (6, 6), (6, 7), (6, 11)}
+BOOL_PROPS = {(2, 17), (2, 21), (4, 1), (5, 1), (6, 3), (6, 6), (6, 7), (6, 11), (7, 9)}
 
 def cloud_prop_set(siid, piid, value):
     api = f'https://{COUNTRY}.api.io.mi.com/app/miotspec/prop/set'
@@ -272,9 +272,8 @@ def main():
         print(json.dumps(get_prop_any(d, int(sys.argv[2]), int(sys.argv[3]))))
     elif cmd == 'set':
         siid, piid = int(sys.argv[2]), int(sys.argv[3])
-        val = int(sys.argv[4])
-        if (siid, piid) in BOOL_PROPS:
-            val = bool(val)
+        raw = sys.argv[4]
+        val = raw.lower() in ('1', 'true') if (siid, piid) in BOOL_PROPS else int(raw)
         res = d.set_property_by(siid, piid, val)
         # Firmware pode ACKar (code 0) e não aplicar — confere readback,
         # e se não colou repete via nuvem (mesmo caminho das zonas).

@@ -376,6 +376,93 @@ tool(
   ({ id }) => service.vacuumDeleteMap(id)
 );
 
+tool('vacuum_room_configs', 'Configuração por cômodo lida via get-room-configs (versão 2 do room_attrs)', {}, () => service.vacuumRoomConfigs());
+
+tool(
+  'vacuum_zone_clean',
+  'Inicia limpeza por zona retangular em coordenadas do mapa (mm): rects [[x1,y1,x2,y2],...]',
+  { rects: z.array(z.array(z.number()).length(4)) },
+  ({ rects }) => service.vacuumZoneClean(rects)
+);
+
+tool(
+  'vacuum_split_room',
+  'Divide um cômodo do mapa em dois ao longo de uma linha [x1,y1,x2,y2] (coordenadas em mm)',
+  { id: z.number().int().describe('room_id'), line: z.array(z.number()).length(4) },
+  ({ id, line }) => service.vacuumSplitRoom(id, line)
+);
+
+tool(
+  'vacuum_merge_rooms',
+  'Funde 2+ cômodos do mapa num só (lista de room_ids)',
+  { ids: z.array(z.number().int()).min(2) },
+  ({ ids }) => service.vacuumMergeRooms(ids)
+);
+
+tool(
+  'vacuum_rename_map',
+  'Renomeia um mapa permanente do aspirador pelo id',
+  { id: z.number().int().describe('map_id, vem de vacuum_maps'), name: z.string() },
+  ({ id, name }) => service.vacuumSetMapName(id, name)
+);
+
+tool(
+  'vacuum_save_map',
+  'Persiste as edições de mapa do runtime no arquivo permanente (robô parado; o plugin pausa/interrompe antes). out==0 = gravado',
+  {},
+  () => service.vacuumSaveMap()
+);
+
+tool('vacuum_schedules', 'Lista os agendamentos de limpeza (order-clean) do aspirador', {}, () => service.vacuumSchedules());
+
+tool(
+  'vacuum_schedule_add',
+  'Cria um agendamento de limpeza. schedule é o objeto order-clean (ex.: {enable:true, time:"09:00", repeat:[...], clean_mode:...})',
+  { schedule: z.record(z.unknown()) },
+  ({ schedule }) => service.vacuumAddSchedule(schedule)
+);
+
+tool(
+  'vacuum_schedule_edit',
+  'Altera um agendamento existente (enviar o objeto completo com o id)',
+  { schedule: z.record(z.unknown()) },
+  ({ schedule }) => service.vacuumEditSchedule(schedule)
+);
+
+tool(
+  'vacuum_schedule_delete',
+  'Apaga um agendamento pelo id',
+  { id: z.number() },
+  ({ id }) => service.vacuumDelSchedule(id)
+);
+
+tool('vacuum_dnd', 'Lê a configuração de não perturbe (switch e janela de tempo)', {}, () => service.vacuumDnd());
+
+tool(
+  'vacuum_dnd_set',
+  'Liga/desliga o modo não perturbe',
+  { on: z.boolean() },
+  ({ on }) => service.vacuumSetDnd(on)
+);
+
+tool(
+  'vacuum_consumable_reset',
+  'Reinicia a vida útil de um consumível: mainBrush | sideBrush | filter | mopPad',
+  { which: z.enum(['mainBrush', 'sideBrush', 'filter', 'mopPad']) },
+  ({ which }) => service.vacuumResetConsumable(which)
+);
+
+tool(
+  'vacuum_remote',
+  'Controle remoto manual: sem dir entra em modo remote; dir = up|down|left|right|stop|exit',
+  { dir: z.enum(['up', 'down', 'left', 'right', 'stop', 'exit']).optional() },
+  ({ dir }) => (dir ? service.vacuumRemoteDrive(dir) : service.vacuumRemoteEnter())
+);
+
+tool('vacuum_system', 'Info de sistema do aspirador via get-system-info', {}, () => service.vacuumSystemInfo());
+
+tool('vacuum_history', 'Histórico de limpezas do aspirador (clean-record)', {}, () => service.vacuumHistory());
+
 // ── Sensor temperatura/umidade BLE (MJ_HT_V1) ──
 tool('thermo_read', 'Lê o sensor de temperatura/umidade Xiaomi via BLE (temp °C, umidade %, bateria, sinal). Leva até ~60s — o sensor anuncia em rajadas.', {}, () => service.getThermo());
 
