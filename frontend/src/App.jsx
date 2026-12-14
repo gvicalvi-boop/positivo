@@ -41,6 +41,7 @@ export default function App() {
 
   const [lockMembers, setLockMembers] = useState([]);
   const [lockPwds, setLockPwds] = useState([]);
+  const [lockAutoApprove, setLockAutoApprove] = useState(null);
   const [pwdForm, setPwdForm] = useState({ name: '', type: 'once', hours: '24' });
   const [thermo, setThermo] = useState(null);
   const [tvRemote, setTvRemote] = useState('TV sala');
@@ -53,8 +54,10 @@ export default function App() {
   const [sceneDetail, setSceneDetail] = useState({});
   const [account, setAccount] = useState(null);
 
-  const loadLockStatus = () =>
+  const loadLockStatus = () => {
     api('/api/lock/status').then(setLock).catch(() => setLock(null));
+    api('/api/lock/auto-approve').then(setLockAutoApprove).catch(() => {});
+  };
 
   const loadLockPeople = async () => {
     const [m, pOnce, pMult] = await Promise.all([
@@ -434,6 +437,46 @@ export default function App() {
             </button>
           </div>
           <p className="hint">Destrancar só funciona quando alguém aciona o pedido de abertura no teclado físico — o botão espera por ele por até 4 min. Para deixar alguém entrar sem campainha, gere uma senha abaixo e envie para a pessoa digitar.</p>
+
+          <fieldset className="vac-field">
+            <legend>Aguardar visita</legend>
+            {lockAutoApprove?.armed ? (
+              <>
+                <p>
+                  🟢 Auto-abertura armada até{' '}
+                  <strong>{new Date(lockAutoApprove.until).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong>
+                  {' '}— quem acionar a abertura no teclado entra.
+                </p>
+                <button type="button" className="link" disabled={!!sending} onClick={async () => {
+                  setSending('lock-aa'); setMsg('');
+                  try {
+                    await api('/api/lock/auto-approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: false }) });
+                    setMsg('✅ Auto-abertura desarmada');
+                    loadLockStatus();
+                  } catch (e) { setMsg(`❌ ${e.message}`); }
+                  finally { setSending(''); }
+                }}>Desarmar</button>
+              </>
+            ) : (
+              <>
+                <p className="hint">Arma por 2h: quando alguém acionar a abertura no teclado da fechadura, aprovamos sozinho — a pessoa entra sem você precisar fazer nada.</p>
+                <button type="button" className="power" disabled={!!sending} onClick={async () => {
+                  setSending('lock-aa'); setMsg('');
+                  try {
+                    await api('/api/lock/auto-approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true, minutes: 120 }) });
+                    setMsg('✅ Auto-abertura armada por 2h — quem tocar a campainha entra');
+                    loadLockStatus();
+                  } catch (e) { setMsg(`❌ ${e.message}`); }
+                  finally { setSending(''); }
+                }}>
+                  {sending === 'lock-aa' ? '...' : '🔔 Armar auto-abertura (2h)'}
+                </button>
+              </>
+            )}
+            {lockAutoApprove?.lastEvent?.action === 'approved' && (
+              <p className="hint">Última abertura aprovada: {new Date(lockAutoApprove.lastEvent.at).toLocaleString('pt-BR')}</p>
+            )}
+          </fieldset>
 
           <fieldset className="vac-field">
             <legend>Membros ({lockMembers.length})</legend>

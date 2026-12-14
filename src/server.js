@@ -99,6 +99,19 @@ app.post('/api/lock/unlock', async (req, res) => {
   }
 });
 
+app.get('/api/lock/auto-approve', async (req, res) => {
+  res.json({ success: true, ...service.getLockAutoApprove() });
+});
+
+app.post('/api/lock/auto-approve', async (req, res) => {
+  try {
+    const { enabled, minutes } = req.body || {};
+    res.json({ success: true, ...(await service.setLockAutoApprove(!!enabled, Number(minutes) || 120)) });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/lock/members', async (req, res) => {
   try {
     res.json({ success: true, members: await service.getLockMembers() });
