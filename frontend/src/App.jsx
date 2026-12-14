@@ -36,6 +36,7 @@ export default function App() {
   const [vacRooms, setVacRooms] = useState([]);
   const [vacZones, setVacZones] = useState(null);
   const [vacWhere, setVacWhere] = useState(null);
+  const [vacRoomSel, setVacRoomSel] = useState('');
   const [mapTs, setMapTs] = useState(0);
 
   const [lockMembers, setLockMembers] = useState([]);
@@ -629,6 +630,31 @@ export default function App() {
           </div>
 
           <fieldset className="vac-field">
+            <legend>Limpar um cômodo</legend>
+            <p className="hint">Escolha o cômodo e mande aspirar só ele.</p>
+            <label className="remote-pick">
+              Cômodo a limpar
+              <select value={vacRoomSel} disabled={!!sending || !vacRooms.length}
+                onChange={(e) => setVacRoomSel(e.target.value)}>
+                <option value="">Escolha o cômodo…</option>
+                {vacRooms.map((r) => (
+                  <option key={r.id} value={r.id}>{r.room_name || `Cômodo ${r.id}`}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="power" disabled={!!sending || !vacRoomSel}
+              onClick={async () => {
+                setSending('vac-cleanroom'); setMsg('');
+                try {
+                  await api('/api/vacuum/clean-rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [Number(vacRoomSel)] }) });
+                  const r = vacRooms.find((x) => x.id === Number(vacRoomSel));
+                  setMsg(`▶️ limpeza iniciada em ${r?.room_name || `cômodo ${vacRoomSel}`}`);
+                } catch (e) { setMsg(`❌ ${e.message}`); }
+                finally { setSending(''); }
+              }}>🧹 Limpar cômodo</button>
+          </fieldset>
+
+          <fieldset className="vac-field">
             <legend>Potência de sucção</legend>
             <div className="grid">
               {[['1', 'Silêncio'], ['2', 'Básica'], ['3', 'Forte'], ['4', 'Máxima']].map(([v, label]) => (
@@ -679,7 +705,7 @@ export default function App() {
                 <li key={r.id}>
                   <span>Cômodo {r.id}{r.room_name ? ` — ${r.room_name}` : ''} · sucção {r.fan_level} · água {r.water_level}</span>
                   <span>
-                    <button type="button" className="link" title="Limpar este cômodo" disabled={!!sending}
+                    <button type="button" className="link" title="Limpar este cômodo" aria-label={`Limpar ${r.room_name || `cômodo ${r.id}`}`} disabled={!!sending}
                       onClick={async () => {
                         setSending(`vac-cleanroom-${r.id}`); setMsg('');
                         try {
@@ -688,7 +714,7 @@ export default function App() {
                         } catch (e) { setMsg(`❌ ${e.message}`); }
                         finally { setSending(''); }
                       }}>▶</button>
-                    <button type="button" className="link" title="Renomear cômodo" disabled={!!sending}
+                    <button type="button" className="link" title="Renomear cômodo" aria-label={`Renomear ${r.room_name || `cômodo ${r.id}`}`} disabled={!!sending}
                       onClick={() => {
                         const name = window.prompt(`Novo nome para o cômodo ${r.id}:`, r.room_name || '');
                         if (!name) return;
