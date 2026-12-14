@@ -14,3 +14,4 @@ coverage/
 *.apk
 storage/*.pkl
 storage/vacuum-map.png
+storage/*.bundle
