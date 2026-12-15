@@ -25,17 +25,17 @@ MODEL = os.environ.get('VACUUM_MODEL', 'xiaomi.vacuum.b108gl')
 SESSION_PATH = os.environ.get('MICLOUD_SESSION', os.path.join(os.path.dirname(__file__), '..', 'storage', 'micloud-session.pkl'))
 COUNTRY = os.environ.get('MICLOUD_COUNTRY', 'us')
 
-STATUS_LABELS = {1:'Idle',2:'Charging',3:'BreakCharging',4:'Sweeping',5:'Paused',
-                 6:'Go Charging',7:'Remote',8:'Charged',9:'Mapping',10:'Updating'}
-CHARGE_LABELS = {1:'Charging',2:'Not Charging',3:'Not Chargeable'}
-SUCTION_LABELS = {1:'Silent',2:'Basic',3:'Strong',4:'Full Speed'}
-MODE_LABELS = {1:'Silent',2:'Basic',3:'Strong'}
-SWEEP_MOP_LABELS = {1:'Sweep',2:'Mop',3:'Sweep Mop',4:'Sweep Before Mopping'}
-SWEEP_TYPE_LABELS = {1:'Global',4:'Area',5:'Mapping',6:'Go Charging',7:'Remote Control',8:'Select Room',9:'Custom Clean'}
-CLEAN_TIMES_LABELS = {1:'One Time',2:'Two Time'}
-EDGE_FREQ_LABELS = {1:'7 Sweeps',2:'Every Time'}
-CARPET_METHOD_LABELS = {0:'Self Adaption',1:'Avoid',2:'Ignore'}
-STATUS_EXTEND_LABELS = {0:'Null',1:'Sleep',2:'Relocation'}
+STATUS_LABELS = {1:'parado',2:'carregando',3:'carga pausada',4:'limpando',5:'pausado',
+                 6:'voltando à base',7:'controle remoto',8:'carregado',9:'mapeando',10:'atualizando'}
+CHARGE_LABELS = {1:'carregando',2:'fora da base',3:'não carrega'}
+SUCTION_LABELS = {1:'silenciosa',2:'normal',3:'forte',4:'máxima'}
+MODE_LABELS = {1:'silencioso',2:'normal',3:'forte',4:'turbo'}
+SWEEP_MOP_LABELS = {1:'varrer',2:'passar pano',3:'varrer e passar pano',4:'varrer antes de passar pano'}
+SWEEP_TYPE_LABELS = {1:'global',4:'área',5:'mapeamento',6:'voltar à base',7:'controle remoto',8:'cômodo selecionado',9:'limpeza personalizada'}
+CLEAN_TIMES_LABELS = {1:'1 passada',2:'2 passadas'}
+EDGE_FREQ_LABELS = {1:'a cada 7 varreduras',2:'sempre'}
+CARPET_METHOD_LABELS = {0:'adaptativo',1:'evitar',2:'ignorar'}
+STATUS_EXTEND_LABELS = {0:'nulo',1:'dormindo',2:'relocalizando'}
 
 def dev():
     return MiotDevice(IP, TOKEN)
@@ -165,11 +165,11 @@ def cmd_status(d):
     # 2 Charging, 3 BreakCharging, 8 Charged.
     out['docked'] = out.get('status') in (2, 3, 8)
     if out.get('status') == 8:
-        out['chargingLabel'] = 'Charged'
+        out['chargingLabel'] = 'carregado'
     elif out.get('status') in (2, 3):
-        out['chargingLabel'] = 'Charging'
+        out['chargingLabel'] = 'carregando'
     else:
-        out['chargingLabel'] = 'Not Charging'
+        out['chargingLabel'] = 'fora da base'
     out['suctionLabel'] = SUCTION_LABELS.get(out.get('suction'))
     out['modeLabel'] = MODE_LABELS.get(out.get('mode'))
     out['sweepMopTypeLabel'] = SWEEP_MOP_LABELS.get(out.get('sweepMopType'))

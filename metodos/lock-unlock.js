@@ -23,7 +23,7 @@ const timeoutMs = timeoutIdx >= 0 ? Number(args[timeoutIdx + 1]) * 1000 : 240000
 
   if (args.includes('--status')) {
     const s = await lock.getLockStatus(sid);
-    console.log(`Porta: ${s.door} | Bateria: ${s.battery} (${s.batteryPct}%) | Alarme: ${s.alarm || '-'} | Pedido: ${s.unlockRequest}`);
+    console.log(`Porta: ${s.door} | Bateria: ${s.battery}${s.batteryPct != null ? ` (${s.batteryPct}%)` : ''} | Alarme: ${s.alarm || '-'} | Pedido: ${s.unlockRequest}`);
     return;
   }
 

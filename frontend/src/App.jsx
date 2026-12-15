@@ -399,10 +399,16 @@ export default function App() {
               </p>
               <p>
                 Bateria: <strong className={lock.battery === 'low' ? 'warn' : ''}>
-                  {lock.battery === 'low' ? '⚠️ fraca' : lock.battery} ({lock.batteryPct}%)
+                  {{ low: '⚠️ fraca', middle: 'média', high: 'alta' }[lock.battery] || lock.battery}
+                  {lock.batteryPct != null && ` (${lock.batteryPct}%)`}
                 </strong>
               </p>
-              {lock.alarm && <p>Último alarme: <strong className="warn">{lock.alarm}</strong></p>}
+              {lock.alarm && <p>Último alarme: <strong className="warn">{
+                { wrong_finger: 'digital errada', wrong_password: 'senha errada', wrong_card: 'cartão errado',
+                  wrong_face: 'rosto errado', low_battery: 'bateria fraca', pry: 'tentativa de arrombamento',
+                  shock: 'impacto detectado', unclosed_time: 'porta aberta há muito tempo', hijack: 'alarme de coação',
+                  tongue_bad: 'trinco travado', defense: 'modo defesa' }[lock.alarm] || lock.alarm
+              }</strong></p>}
               {lock.unlockRequest > 0 && <p>Pedido de abertura ativo: <strong>{lock.unlockRequest}s</strong></p>}
             </div>
           ) : (
@@ -571,7 +577,7 @@ export default function App() {
             {vacWhere?.room && <span>📍 {vacWhere.room}</span>}
             {vac && (
               <span className={vac.battery < 20 ? 'warn' : ''}>
-                🔋 {vac.battery}%{vac.chargingLabel === 'Charging' ? ' ⚡' : vac.chargingLabel === 'Charged' ? ' 🔌' : ''}
+                🔋 {vac.battery}%{vac.status === 8 ? ' 🔌' : (vac.status === 2 || vac.status === 3) ? ' ⚡' : ''}
               </span>
             )}
             <button type="button" className="vac-refresh" disabled={!!sending} onClick={async () => {
@@ -604,7 +610,7 @@ export default function App() {
                 <dl className="vac-detail">
                   <div><dt>Sucção</dt><dd>{vac.suctionLabel || vac.suction}</dd></div>
                   <div><dt>Tipo de limpeza</dt><dd>{vac.sweepMopTypeLabel || vac.sweepMopType}</dd></div>
-                  <div><dt>Nível de água</dt><dd>{vac.waterLevel ?? '—'}</dd></div>
+                  <div><dt>Nível de água</dt><dd>{vac.waterLevel != null ? ({ 0: 'desligada', 1: 'baixa', 2: 'média', 3: 'alta' }[vac.waterLevel] ?? vac.waterLevel) : '—'}</dd></div>
                   <div><dt>Modo</dt><dd>{vac.modeLabel || vac.mode || '—'}</dd></div>
                   <div><dt>Passadas</dt><dd>{vac.cleanTimesLabel || '—'}</dd></div>
                   <div><dt>Varrer cantos</dt><dd>{yn(vac.edgeSwing)}</dd></div>
@@ -637,7 +643,7 @@ export default function App() {
                 <legend>Sistema</legend>
                 <dl className="vac-detail">
                   <div><dt>Volume de voz</dt><dd>{vac.volume ?? '—'}%</dd></div>
-                  <div><dt>Não perturbe</dt><dd>{vac.dndTime ? `configurado (${vac.dndTime})` : 'desligado'}</dd></div>
+                  <div><dt>Não perturbe</dt><dd>{vac.dndTime ? 'configurado' : 'desligado'}</dd></div>
                   <div><dt>Retomar após pausa</dt><dd>{yn(vac.sweepBreakSwitch)}</dd></div>
                   <div><dt>Estado estendido</dt><dd>{vac.statusExtendLabel || '—'}</dd></div>
                   <div><dt>Último índice de falha</dt><dd>{vac.faultIndex ?? 0}{vac.faultAt ? ` (${new Date(vac.faultAt * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : ''}</dd></div>
@@ -765,7 +771,7 @@ export default function App() {
                             setSending(`vac-roomcfg-${r.id}`); setMsg('');
                             try {
                               await api('/api/vacuum/rooms/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, fan_level: +e.target.value }) });
-                              setMsg(`✅ sucção de ${r.room_name || `cômodo ${r.id}`} → ${e.target.value}`);
+                              setMsg(`✅ sucção de ${r.room_name || `cômodo ${r.id}`} → ${{ '1': 'Silêncio', '2': 'Básica', '3': 'Forte', '4': 'Máxima' }[e.target.value]}`);
                             } catch (err) { setMsg(`❌ ${err.message}`); }
                             finally { setSending(''); loadVacuum(); }
                           }}>
@@ -780,7 +786,7 @@ export default function App() {
                             setSending(`vac-roomcfg-${r.id}`); setMsg('');
                             try {
                               await api('/api/vacuum/rooms/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, water_level: +e.target.value }) });
-                              setMsg(`✅ água de ${r.room_name || `cômodo ${r.id}`} → ${e.target.value}`);
+                              setMsg(`✅ água de ${r.room_name || `cômodo ${r.id}`} → ${{ '0': 'Desligada', '1': 'Nível 1', '2': 'Nível 2', '3': 'Nível 3' }[e.target.value]}`);
                             } catch (err) { setMsg(`❌ ${err.message}`); }
                             finally { setSending(''); loadVacuum(); }
                           }}>
