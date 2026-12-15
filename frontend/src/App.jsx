@@ -489,7 +489,7 @@ export default function App() {
             <ul className="vac-rooms">
               {lockMembers.map((m) => (
                 <li key={m.userId}>
-                  <strong>{m.name}</strong>
+                  <strong>{m.name}</strong>{m.local ? ' (cadastrado na fechadura)' : ''}
                   {m.unlockList.length ? ` — ${m.unlockList.join(', ')}` : ' — sem métodos cadastrados'}
                 </li>
               ))}
