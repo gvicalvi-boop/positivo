@@ -30,7 +30,10 @@ export default function App() {
   const [acFan, setAcFan] = useState(0);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState('');
-  const [msg, setMsg] = useState('');
+  const [msg, _setMsg] = useState('');
+  const [msgNonce, setMsgNonce] = useState(0);
+  // nonce remonta o toast a cada setMsg — VoiceOver re-anuncia ate msg identica
+  const setMsg = (m) => { _setMsg(m); if (m) setMsgNonce((n) => n + 1); };
   const [lock, setLock] = useState(null);
   const [vac, setVac] = useState(null);
   const [vacRooms, setVacRooms] = useState([]);
@@ -1112,7 +1115,7 @@ export default function App() {
       )}
 
       </main>
-      {msg && <p className="toast" role="status" aria-live="polite">{msg}</p>}
+      {msg && <p key={msgNonce} className="toast" role={msg.startsWith('❌') || msg.startsWith('Erro') ? 'alert' : 'status'} aria-live={msg.startsWith('❌') || msg.startsWith('Erro') ? 'assertive' : 'polite'}>{msg}</p>}
     </div>
   );
 }
