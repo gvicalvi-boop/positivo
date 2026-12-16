@@ -36,6 +36,7 @@ export default function App() {
   const setMsg = (m) => { _setMsg(m); if (m) setMsgNonce((n) => n + 1); };
   const [lock, setLock] = useState(null);
   const [vac, setVac] = useState(null);
+  const [vacSay, setVacSay] = useState('');
   const [vacRooms, setVacRooms] = useState([]);
   const [vacZones, setVacZones] = useState(null);
   const [vacWhere, setVacWhere] = useState(null);
@@ -84,6 +85,12 @@ export default function App() {
       api('/api/vacuum/where').catch(() => null),
     ]);
     setVac(st); setVacRooms(rm.rooms || []); setVacZones(zn); setVacWhere(wh);
+    if (st) {
+      const where = wh?.room || (st.room ? `cômodo ${st.room}` : null);
+      const say = `Aspirador ${st.statusLabel || `estado ${st.status}`}${where ? `, em ${where}` : ''}`;
+      setVacSay('');
+      setTimeout(() => setVacSay(say), 150);
+    }
   };
 
   const vacuumAction = async (action, label) => {
@@ -584,7 +591,8 @@ export default function App() {
       {tab === 'vacuum' && (
         <RemotePanel title="Aspirador Maria" icon="🤖">
           <div className="vac-statusbar">
-            <span className="vac-state" role="status">
+            <div className="sr-only" role="status" aria-live="polite">{vacSay}</div>
+            <span className="vac-state">
               {vac ? (vac.statusLabel || `Estado ${vac.status}`) : '...'}
             </span>
             {vacWhere?.room && <span>📍 {vacWhere.room}</span>}
