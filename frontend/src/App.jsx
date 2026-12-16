@@ -58,6 +58,7 @@ export default function App() {
   const [pwdForm, setPwdForm] = useState({ name: '', type: 'once', hours: '24' });
   const [thermo, setThermo] = useState(null);
   const [thermoSay, setThermoSay] = useState('');
+  const [thermoLoading, setThermoLoading] = useState(false);
   const [tvRemote, setTvRemote] = useState('TV sala');
   const [acRemote, setAcRemote] = useState('Ar Condicionado sala');
   const [irRemote, setIrRemote] = useState('');
@@ -242,7 +243,7 @@ export default function App() {
   };
 
   const loadThermo = () => {
-    setSending('thermo');
+    setThermoLoading(true);
     api('/api/thermo')
       .then((r) => {
         setThermo(r.result);
@@ -253,7 +254,7 @@ export default function App() {
         setMsg(r.stale ? `⚠️ Sensor não respondeu — mostrando última leitura` : '✅ Leitura atualizada');
       })
       .catch((e) => setMsg(`❌ ${e.message}`))
-      .finally(() => setSending(''));
+      .finally(() => setThermoLoading(false));
   };
 
   async function sendTv(command) {
@@ -1120,8 +1121,8 @@ export default function App() {
       {tab === 'thermo' && (
         <RemotePanel title="Sensor de Temperatura" icon="🌡️">
           <p className="hint">Sensor Xiaomi (Bluetooth) lido direto pelo Mac — sem app nem gateway. A leitura pode levar até 1 minuto.</p>
-          <button type="button" className="apply" disabled={sending === 'thermo'} onClick={loadThermo}>
-            {sending === 'thermo' ? 'Lendo sensor...' : '🔄 Atualizar leitura'}
+          <button type="button" className="apply" disabled={thermoLoading} onClick={loadThermo}>
+            {thermoLoading ? 'Lendo sensor...' : '🔄 Atualizar leitura'}
           </button>
           {/* regiao live precisa existir sempre (vazia) pra VoiceOver anunciar quando o texto chega */}
           <div className="sr-only" role="status" aria-live="polite">{thermoSay}</div>
