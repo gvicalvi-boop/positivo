@@ -95,12 +95,12 @@ export default function App() {
       api('/api/vacuum/where').catch(() => null),
     ]);
     setVac(st); setVacRooms(rm.rooms || []); setVacZones(zn); setVacWhere(wh);
-    if (st) {
-      const where = wh?.room || (st.room ? `cômodo ${st.room}` : null);
-      const say = `Aspirador ${st.statusLabel || `estado ${st.status}`}${where ? `, em ${where}` : ''}`;
-      setVacSay('');
-      setTimeout(() => setVacSay(say), 150);
-    }
+    const where = wh?.room || (st?.room ? `cômodo ${st.room}` : '');
+    const say = st
+      ? `Aspirador ${st.statusLabel || `estado ${st.status}`}${where ? `, em ${where}` : ''}`
+      : 'Aspirador não respondeu — tente atualizar';
+    setVacSay('');
+    setTimeout(() => setVacSay(say), 150);
   };
 
   const vacuumAction = async (action, label) => {
