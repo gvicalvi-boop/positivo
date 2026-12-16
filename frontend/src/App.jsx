@@ -24,7 +24,7 @@ export default function App() {
   const [catalog, setCatalog] = useState(null);
   const [gateway, setGateway] = useState(null);
   const [allRemotes, setAllRemotes] = useState([]);
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState('vacuum');
   const [acMode, setAcMode] = useState(0);
   const [acTemp, setAcTemp] = useState(22);
   const [acFan, setAcFan] = useState(0);
@@ -283,8 +283,8 @@ export default function App() {
       </header>
 
       <nav className="tabs" aria-label="Seções">
-        <button type="button" className={tab === 'home' ? 'active' : ''} aria-pressed={tab === 'home'} onClick={() => setTab('home')}>💡 Casa</button>
         <button type="button" className={tab === 'vacuum' ? 'active' : ''} aria-pressed={tab === 'vacuum'} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
+        <button type="button" className={tab === 'home' ? 'active' : ''} aria-pressed={tab === 'home'} onClick={() => setTab('home')}>💡 Casa</button>
         <button type="button" className={tab === 'lock' ? 'active' : ''} aria-pressed={tab === 'lock'} onClick={() => setTab('lock')}>🔐 Fechadura</button>
         <button type="button" className={tab === 'ac' ? 'active' : ''} aria-pressed={tab === 'ac'} onClick={() => setTab('ac')}>❄️ Ar</button>
         <button type="button" className={tab === 'scenes' ? 'active' : ''} aria-pressed={tab === 'scenes'} onClick={() => setTab('scenes')}>🎬 Cenas</button>
