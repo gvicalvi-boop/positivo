@@ -47,6 +47,7 @@ export default function App() {
   const [lockAutoApprove, setLockAutoApprove] = useState(null);
   const [pwdForm, setPwdForm] = useState({ name: '', type: 'once', hours: '24' });
   const [thermo, setThermo] = useState(null);
+  const [thermoSay, setThermoSay] = useState('');
   const [tvRemote, setTvRemote] = useState('TV sala');
   const [acRemote, setAcRemote] = useState('Ar Condicionado sala');
   const [irRemote, setIrRemote] = useState('');
@@ -227,7 +228,14 @@ export default function App() {
   const loadThermo = () => {
     setSending('thermo');
     api('/api/thermo')
-      .then((r) => { setThermo(r.result); setMsg(r.stale ? `⚠️ Sensor não respondeu — mostrando última leitura` : '✅ Leitura atualizada'); })
+      .then((r) => {
+        setThermo(r.result);
+        // limpa e reescreve a live region pra re-anunciar mesmo leitura identica
+        const say = `Temperatura ${r.result.temp != null ? r.result.temp.toFixed(1) : '—'} graus, umidade ${r.result.hum != null ? r.result.hum.toFixed(0) : '—'} por cento`;
+        setThermoSay('');
+        setTimeout(() => setThermoSay(say), 150);
+        setMsg(r.stale ? `⚠️ Sensor não respondeu — mostrando última leitura` : '✅ Leitura atualizada');
+      })
       .catch((e) => setMsg(`❌ ${e.message}`))
       .finally(() => setSending(''));
   };
@@ -1089,9 +1097,7 @@ export default function App() {
             {sending === 'thermo' ? 'Lendo sensor...' : '🔄 Atualizar leitura'}
           </button>
           {/* regiao live precisa existir sempre (vazia) pra VoiceOver anunciar quando o texto chega */}
-          <div className="sr-only" role="status" aria-live="polite">
-            {thermo && `Temperatura ${thermo.temp != null ? thermo.temp.toFixed(1) : '—'} graus, umidade ${thermo.hum != null ? thermo.hum.toFixed(0) : '—'} por cento, lida às ${new Date(thermo.at).toLocaleTimeString('pt-BR')}`}
-          </div>
+          <div className="sr-only" role="status" aria-live="polite">{thermoSay}</div>
           {thermo && (
             <div className="thermo-readout">
               <div className="thermo-big">
