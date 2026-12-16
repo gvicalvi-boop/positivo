@@ -1088,12 +1088,10 @@ export default function App() {
           <button type="button" className="apply" disabled={sending === 'thermo'} onClick={loadThermo}>
             {sending === 'thermo' ? 'Lendo sensor...' : '🔄 Atualizar leitura'}
           </button>
-          {thermo && (
-            <div className="sr-only" role="status" aria-live="polite">
-              {thermo.temp != null && `Temperatura ${thermo.temp.toFixed(1)} graus`}
-              {thermo.hum != null && `, umidade ${thermo.hum.toFixed(0)} por cento`}
-            </div>
-          )}
+          {/* regiao live precisa existir sempre (vazia) pra VoiceOver anunciar quando o texto chega */}
+          <div className="sr-only" role="status" aria-live="polite">
+            {thermo && `Temperatura ${thermo.temp != null ? thermo.temp.toFixed(1) : '—'} graus, umidade ${thermo.hum != null ? thermo.hum.toFixed(0) : '—'} por cento, lida às ${new Date(thermo.at).toLocaleTimeString('pt-BR')}`}
+          </div>
           {thermo && (
             <div className="thermo-readout">
               <div className="thermo-big">
