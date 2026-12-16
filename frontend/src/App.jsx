@@ -122,6 +122,8 @@ export default function App() {
     if (tab === 'home' && !home.length) loadHome();
     if (tab === 'scenes' && !scenes.length) loadScenes();
     if (tab === 'account' && !account) loadAccount();
+    // leitura BLE leva ate ~1min — so refaz se nao tiver dado ou passou de 10min
+    if (tab === 'thermo' && (!thermo || Date.now() - thermo.at > 10 * 60 * 1000)) loadThermo();
   }, [tab]);
 
   const loadScenes = () =>
