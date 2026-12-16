@@ -613,8 +613,18 @@ export default function App() {
                   <div><dt>Nível de água</dt><dd>{vac.waterLevel != null ? ({ 0: 'desligada', 1: 'baixa', 2: 'média', 3: 'alta' }[vac.waterLevel] ?? vac.waterLevel) : '—'}</dd></div>
                   <div><dt>Modo</dt><dd>{vac.modeLabel || vac.mode || '—'}</dd></div>
                   <div><dt>Passadas</dt><dd>{vac.cleanTimesLabel || '—'}</dd></div>
-                  <div><dt>Varrer cantos</dt><dd>{yn(vac.edgeSwing)}</dd></div>
-                  <div><dt>Freq. cantos</dt><dd>{vac.edgeSweepFreqLabel || '—'}</dd></div>
+                  <div><dt>Varrer cantos</dt><dd>
+                    <select value={vac.edgeSwing ? 1 : 0} disabled={!!sending} aria-label="Varrer cantos"
+                      onChange={(e) => vacuumSet('edgeSwing', Number(e.target.value))}>
+                      <option value={0}>Não</option><option value={1}>Sim</option>
+                    </select>
+                  </dd></div>
+                  <div><dt>Freq. cantos</dt><dd>
+                    <select value={vac.edgeSweepFreq ?? ''} disabled={!!sending} aria-label="Frequência de varredura de cantos"
+                      onChange={(e) => vacuumSet('edgeSweepFreq', Number(e.target.value))}>
+                      <option value={1}>a cada 7 varreduras</option><option value={2}>sempre</option>
+                    </select>
+                  </dd></div>
                   <div><dt>Pano instalado</dt><dd>{yn(vac.mopStatus)}</dd></div>
                 </dl>
               </fieldset>
