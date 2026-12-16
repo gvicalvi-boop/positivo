@@ -31,9 +31,18 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState('');
   const [msg, _setMsg] = useState('');
-  const [msgNonce, setMsgNonce] = useState(0);
-  // nonce remonta o toast a cada setMsg — VoiceOver re-anuncia ate msg identica
-  const setMsg = (m) => { _setMsg(m); if (m) setMsgNonce((n) => n + 1); };
+  const [sayPolite, setSayPolite] = useState('');
+  const [sayAssertive, setSayAssertive] = useState('');
+  // live regions persistentes: ficam montadas e vazias — texto injetado depois anuncia.
+  // clear+set re-anuncia ate mensagem identica. erros/avisos vao pro assertive (interrompe).
+  const setMsg = (m) => {
+    _setMsg(m);
+    if (!m) return;
+    const err = m.startsWith('❌') || m.startsWith('Erro') || m.startsWith('⚠️');
+    const setter = err ? setSayAssertive : setSayPolite;
+    setter('');
+    setTimeout(() => setter(m), 150);
+  };
   const [lock, setLock] = useState(null);
   const [vac, setVac] = useState(null);
   const [vacSay, setVacSay] = useState('');
@@ -188,7 +197,7 @@ export default function App() {
     setIrButtons([]);
     if (!remote) return;
     api(`/api/remotes/${encodeURIComponent(remote)}/buttons`)
-      .then((r) => setIrButtons(r.buttons || []))
+      .then((r) => { setIrButtons(r.buttons || []); setMsg(`${remote.trim()}: ${(r.buttons || []).length} botões`); })
       .catch((e) => setMsg(`❌ ${e.message}`));
   };
 
@@ -222,7 +231,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, ...cmd }),
       });
-      setMsg(`✅ ${name} atualizado`);
+      setMsg(`✅ ${name} ${cmd.on === true ? 'ligado' : cmd.on === false ? 'desligado' : 'atualizado'}`);
       const st = await api(`/api/smart-devices/${encodeURIComponent(name)}/status`).catch(() => null);
       if (st) setHomeStatus((s) => ({ ...s, [name]: st }));
     } catch (e) {
@@ -912,8 +921,13 @@ export default function App() {
 
       {tab === 'home' && (
         <RemotePanel title="Luzes e Tomadas" icon="💡">
-          <button type="button" className="apply" disabled={!!sending} onClick={loadHome}>
-            🔄 Atualizar estados
+          <button type="button" className="apply" disabled={!!sending} onClick={async () => {
+            setSending('home-refresh'); setMsg('');
+            try { await loadHome(); setMsg('✅ Estados atualizados'); }
+            catch (e) { setMsg(`❌ ${e.message}`); }
+            finally { setSending(''); }
+          }}>
+            {sending === 'home-refresh' ? 'Atualizando...' : '🔄 Atualizar estados'}
           </button>
           {home.map((d) => {
             const st = homeStatus[d.name] || {};
@@ -971,7 +985,12 @@ export default function App() {
 
       {tab === 'scenes' && (
         <RemotePanel title="Cenas e Automações" icon="🎬">
-          <button type="button" className="apply" disabled={!!sending} onClick={loadScenes}>
+          <button type="button" className="apply" disabled={!!sending} onClick={async () => {
+            setSending('scenes-refresh'); setMsg('');
+            try { await api('/api/scenes').then((r) => setScenes(r.scenes || [])); setMsg('✅ Cenas atualizadas'); }
+            catch (e) { setMsg(`❌ ${e.message}`); }
+            finally { setSending(''); }
+          }}>
             🔄 Atualizar lista
           </button>
           <ul className="scene-list">
@@ -1129,7 +1148,9 @@ export default function App() {
       )}
 
       </main>
-      {msg && <p key={msgNonce} className="toast" role={msg.startsWith('❌') || msg.startsWith('Erro') ? 'alert' : 'status'} aria-live={msg.startsWith('❌') || msg.startsWith('Erro') ? 'assertive' : 'polite'}>{msg}</p>}
+      <div className="sr-only" role="status" aria-live="polite">{sayPolite}</div>
+      <div className="sr-only" role="alert">{sayAssertive}</div>
+      {msg && <p className="toast">{msg}</p>}
     </div>
   );
 }
