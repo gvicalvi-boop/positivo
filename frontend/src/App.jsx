@@ -1084,7 +1084,13 @@ export default function App() {
             {sending === 'thermo' ? 'Lendo sensor...' : '🔄 Atualizar leitura'}
           </button>
           {thermo && (
-            <div className="thermo-readout" role="status" aria-live="polite">
+            <div className="sr-only" role="status" aria-live="polite">
+              {thermo.temp != null && `Temperatura ${thermo.temp.toFixed(1)} graus`}
+              {thermo.hum != null && `, umidade ${thermo.hum.toFixed(0)} por cento`}
+            </div>
+          )}
+          {thermo && (
+            <div className="thermo-readout">
               <div className="thermo-big">
                 <span className="thermo-val">{thermo.temp != null ? `${thermo.temp.toFixed(1)}°C` : '—'}</span>
                 <span className="thermo-lab">Temperatura</span>
