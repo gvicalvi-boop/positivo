@@ -38,7 +38,9 @@ CARPET_METHOD_LABELS = {0:'adaptativo',1:'evitar',2:'ignorar'}
 STATUS_EXTEND_LABELS = {0:'nulo',1:'dormindo',2:'relocalizando'}
 
 def dev():
-    return MiotDevice(IP, TOKEN)
+    # timeout curto: robo fora da LAN (dormindo/docked) falharia em ~5s por prop;
+    # com 35+ props serializados isso estourava o timeout do endpoint (90s)
+    return MiotDevice(IP, TOKEN, timeout=3)
 
 def get_props(device, items):
     out = []
@@ -146,7 +148,13 @@ def cmd_status(d):
              ('sideBrushLeft',9,1),('sideBrushLife',9,2),
              ('filterLeft',10,1),('filterLife',10,2),
              ('mopPadLeft',11,1),('mopPadLife',11,2)]
-    res = get_props(d, [{'did': n, 'siid': s, 'piid': p} for n, s, p in props])
+    # Probe rápido: se nem o 1o prop responde, a LAN tá morta — vai direto
+    # pra nuvem em vez de serializar ~35 timeouts.
+    probe = get_props(d, [{'did': props[0][0], 'siid': props[0][1], 'piid': props[0][2]}])
+    if probe[0].get('code') == 0:
+        res = probe + get_props(d, [{'did': n, 'siid': s, 'piid': p} for n, s, p in props[1:]])
+    else:
+        res = [{'code': -1} for _ in props]
     # Robô dormindo: LAN não responde (tudo -1). Refaz a leitura via nuvem.
     if all(r.get('code') != 0 for r in res):
         try:
