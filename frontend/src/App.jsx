@@ -284,12 +284,12 @@ export default function App() {
 
       <nav className="tabs" aria-label="Seções">
         <button type="button" className={tab === 'vacuum' ? 'active' : ''} aria-pressed={tab === 'vacuum'} onClick={() => setTab('vacuum')}>🤖 Aspirador</button>
+        <button type="button" className={tab === 'thermo' ? 'active' : ''} aria-pressed={tab === 'thermo'} onClick={() => setTab('thermo')}>🌡️ Sensor</button>
+        <button type="button" className={tab === 'ir' ? 'active' : ''} aria-pressed={tab === 'ir'} onClick={() => setTab('ir')}>🎮 Controles</button>
         <button type="button" className={tab === 'home' ? 'active' : ''} aria-pressed={tab === 'home'} onClick={() => setTab('home')}>💡 Casa</button>
         <button type="button" className={tab === 'lock' ? 'active' : ''} aria-pressed={tab === 'lock'} onClick={() => setTab('lock')}>🔐 Fechadura</button>
         <button type="button" className={tab === 'ac' ? 'active' : ''} aria-pressed={tab === 'ac'} onClick={() => setTab('ac')}>❄️ Ar</button>
         <button type="button" className={tab === 'scenes' ? 'active' : ''} aria-pressed={tab === 'scenes'} onClick={() => setTab('scenes')}>🎬 Cenas</button>
-        <button type="button" className={tab === 'ir' ? 'active' : ''} aria-pressed={tab === 'ir'} onClick={() => setTab('ir')}>🎮 Controles</button>
-        <button type="button" className={tab === 'thermo' ? 'active' : ''} aria-pressed={tab === 'thermo'} onClick={() => setTab('thermo')}>🌡️ Sensor</button>
         <button type="button" className={tab === 'account' ? 'active' : ''} aria-pressed={tab === 'account'} onClick={() => setTab('account')}>⚙️ Conta</button>
         <button type="button" className={tab === 'tv' ? 'active' : ''} aria-pressed={tab === 'tv'} onClick={() => setTab('tv')}>📺 TV</button>
       </nav>
