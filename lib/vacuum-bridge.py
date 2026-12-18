@@ -314,6 +314,26 @@ def main():
         except Exception:
             # Robô dormindo não responde LAN — despacha pela nuvem (acorda o robô).
             print(json.dumps({'src': 'cloud', 'result': cloud_action(siid, aiid, params)}))
+    elif cmd == 'action-cloud':
+        # Força a nuvem: neste firmware, action local com `in` não-vazio dá
+        # timeout/-9999 e não executa. A nuvem exige in=[{piid,value}] —
+        # string crua posicional é ACKada (code 0) mas ignorada.
+        siid, aiid = int(sys.argv[2]), int(sys.argv[3])
+        params = json.loads(sys.argv[4]) if len(sys.argv) > 4 else []
+        print(json.dumps({'src': 'cloud', 'result': cloud_action(siid, aiid, params)}))
+    elif cmd == 'action-rpc':
+        # Canal que EXECUTA de verdade fora da LAN: túnel miio via nuvem
+        # (app/home/rpc/<did>, mesmo formato do pacote local). O endpoint
+        # miotspec/action só ACKa; aqui `ot_cost`>0 prova ida e volta ao robô.
+        # split/merge mesmo assim respondem -1 (recusa do firmware).
+        siid, aiid = int(sys.argv[2]), int(sys.argv[3])
+        params = json.loads(sys.argv[4]) if len(sys.argv) > 4 else []
+        api = f'https://{COUNTRY}.api.io.mi.com/app/home/rpc/{DID}'
+        r = json.loads(cloud().request(api, {'data': json.dumps(
+            {'method': 'action',
+             'params': {'did': int(DID), 'siid': siid, 'aiid': aiid, 'in': params}})}))
+        res = r.get('result') or r
+        print(json.dumps({'src': 'rpc', 'result': res, 'ot_cost': r.get('ot_cost')}))
     elif cmd == 'zones':
         out = {}
         for k, piid in [('restricted', 11), ('walls', 12)]:
