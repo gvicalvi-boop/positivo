@@ -744,9 +744,11 @@ export default function App() {
               onClick={async () => {
                 setSending('vac-cleanroom'); setMsg('');
                 try {
-                  await api('/api/vacuum/clean-rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [Number(vacRoomSel)] }) });
+                  const res = await api('/api/vacuum/clean-rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [Number(vacRoomSel)] }) });
                   const r = vacRooms.find((x) => x.id === Number(vacRoomSel));
-                  setMsg(`▶️ limpeza iniciada em ${r?.room_name || `cômodo ${vacRoomSel}`}`);
+                  setMsg(res.result?.started === false
+                    ? '⚠️ comando aceito mas o aspirador não saiu — tente de novo'
+                    : `▶️ limpeza iniciada em ${r?.room_name || `cômodo ${vacRoomSel}`}`);
                 } catch (e) { setMsg(`❌ ${e.message}`); }
                 finally { setSending(''); }
               }}>🧹 Limpar cômodo</button>
@@ -841,8 +843,10 @@ export default function App() {
                       onClick={async () => {
                         setSending(`vac-cleanroom-${r.id}`); setMsg('');
                         try {
-                          await api('/api/vacuum/clean-rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [r.id] }) });
-                          setMsg(`▶️ limpeza do cômodo ${r.id} iniciada`);
+                          const res = await api('/api/vacuum/clean-rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [r.id] }) });
+                          setMsg(res.result?.started === false
+                            ? '⚠️ comando aceito mas o aspirador não saiu — tente de novo'
+                            : `▶️ limpeza do cômodo ${r.id} iniciada`);
                         } catch (e) { setMsg(`❌ ${e.message}`); }
                         finally { setSending(''); }
                       }}>▶</button>
