@@ -15,3 +15,4 @@ coverage/
 storage/*.pkl
 storage/vacuum-map.png
 storage/*.bundle
+storage/device-id.txt

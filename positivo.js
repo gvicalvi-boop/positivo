@@ -20,7 +20,26 @@ const CLIENT_ID = 'qk4c93xsttfjsm4ktr94';
 /** Mobile app signing secret — extracted from the Positivo Casa Inteligente APK (not a user credential). */
 const SECRET_KEY = 'A_9v5dh8yngmhtxdjen7t7qqx5ggmdf5su_w7vm9gr7meys387fpj7y7yrvx8w554cd';
 const ENDPOINT = 'https://a1.tuyaus.com/api.json';
-const DEVICE_ID = '5fe5abb36728cce7b9cd2185625edccbd6d9bd787e40';
+// Identificador deste aparelho/instalação. Precisa ser ÚNICO por instalação:
+// com o mesmo deviceId em dois lugares (ex.: Mac e servidor), a Tuya entende
+// que é o mesmo aparelho logando de novo e derruba a sessão anterior.
+// Gera uma vez, guarda em storage/device-id.txt (fora do git) e reusa.
+// POSITIVO_DEVICE_ID no ambiente sobrescreve.
+const DEVICE_ID_FILE = path.join(__dirname, 'storage/device-id.txt');
+function loadDeviceId() {
+  if (process.env.POSITIVO_DEVICE_ID) return process.env.POSITIVO_DEVICE_ID.trim();
+  try {
+    const saved = fs.readFileSync(DEVICE_ID_FILE, 'utf8').trim();
+    if (/^[0-9a-f]{40}$/.test(saved)) return saved;
+  } catch {
+    // ainda não existe: gera abaixo
+  }
+  const generated = crypto.randomBytes(20).toString('hex');
+  fs.mkdirSync(path.dirname(DEVICE_ID_FILE), { recursive: true });
+  fs.writeFileSync(DEVICE_ID_FILE, generated + '\n', 'utf8');
+  return generated;
+}
+const DEVICE_ID = loadDeviceId();
 
 const CREDENTIALS_FILE = path.join(__dirname, 'storage/credentials.json');
 
