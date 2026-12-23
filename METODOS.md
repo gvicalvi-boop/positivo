@@ -131,3 +131,13 @@ APK (`c.addInfraredStudy`, `com.thingclips.sdk.optimus.infrared`), é:
 - Resultado: a Sala de estar ficou com 4 dispositivos (2 luzes + gateway + Fujitsu sala); os outros ambientes não mudaram; nenhuma cena/automação foi tocada (elas referenciam devId, que não muda). O controle DIY aceitou atribuição própria de ambiente, igual aos de biblioteca.
 - Armadilhas: `thing.m.device.update` / `tuya.m.device.update` com `{devId, roomId}` retorna `true` mas **não move** (o `roomId` é ignorado por essa ação). `thing.m.auth.room.save` é autorização de ambiente para usuário compartilhado, não atribuição de dispositivo.
 - Scripts: `metodos/check-rooms.js` (lista os ambientes da casa), `metodos/check-relation.js` (árvore de relações — qual dispositivo está em qual ambiente), `metodos/move-room3.js` (move um dispositivo para um ambiente e verifica).
+
+## Apagar aparelho/controle (thing.m.device.reset)
+
+- `thing.m.device.reset` v1.0, postData `{devId}` retorna `true` e remove o
+  aparelho da conta. Serve para remoto dentro do gateway e para o gateway.
+- Ordem: apagar primeiro os remotos de dentro, depois o gateway.
+- `thing.m.device.unbind` existe no APK mas é da campainha (doorbell), não
+  serve; retorna REMOTE_API_PARAM_ALL_INPUT_LOSS.
+- Descoberto em 23/12/2026 apagando controle quarto de baixo e controle
+  quarto Livia (jogados fora), após copiar os remotos para o controle Felipe.
