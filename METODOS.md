@@ -141,3 +141,38 @@ APK (`c.addInfraredStudy`, `com.thingclips.sdk.optimus.infrared`), é:
   serve; retorna REMOTE_API_PARAM_ALL_INPUT_LOSS.
 - Descoberto em 23/12/2026 apagando controle quarto de baixo e controle
   quarto Livia (jogados fora), após copiar os remotos para o controle Felipe.
+
+## Histórico de execução de cenas (descoberto no APK em 2026-12-24)
+
+A conta registra execuções de cenas/automações e dá para ler pela API do app:
+`thing.m.linkage.log.info.query` com postData
+`{gid, startTime, endTime, size, lastId: '', lastRecordTime: 0}` e gid também
+na query. Retorna `{datas, totalCount}`; cada item tem `ruleName`, `execTime`
+(ms), `execResult` (1 sucesso, 0 falha), `sceneType` (1 manual, 2 automação)
+e `uid` (sempre o dono da conta — não distingue quem disparou, pois Gabriel e
+Luisa usam a mesma conta). Achado no APK 6.2.0: `LogService.getSceneLogInfoAll`
+(classes57.dex) → `SceneBusiness` monta os parâmetros acima.
+`thing.m.linkage.log.info.dev.query` (mesmos parâmetros + `devId`) existe,
+mas retornou vazio para todos os gateways testados: comandos IR avulsos
+(botão direto, ex. V5f) NÃO aparecem no histórico, só cenas.
+Uso: antes de ligar um ar por cena, consultar a última execução da cena de
+ligar/desligar para saber se já foi acionada (por qualquer um dos dois Muses
+ou pelo app).
+
+## Estado ligado/desligado dos ares (DPs do remote, verificado em 2026-12-24)
+
+Os remotes de ar-condicionado da biblioteca (não os DIY aprendidos) guardam
+na nuvem o estado que o app mostra, nos DPs do sub-dispositivo, lidos via
+`listRemotes` (`thing.m.device.sub.list`) no campo `dps`:
+- `101`: ligado (true) / desligado (false)
+- `102`: modo ("0" = frio)
+- `103`: temperatura ajustada (ex. 19, 22, 26)
+- `104`: velocidade do ventilador ("0" = auto)
+- `105`: swing (false)
+
+Verificado em 2026-12-24: Ar quarto Felipe 101=false, 103=19 (bate com o
+desligamento das 12:13 no histórico de cenas); suíte master e quarto
+101=true. É o estado que a nuvem registrou do último comando enviado pelo
+app/cena/assistente — infravermelho não tem retorno, então comando pelo
+controle físico não atualiza, e falha de IR pode deixar o estado mentindo.
+Remotes DIY (Gree especiais, fujitsu quarto etc.) não têm esses DPs.
