@@ -176,3 +176,81 @@ desligamento das 12:13 no histórico de cenas); suíte master e quarto
 app/cena/assistente — infravermelho não tem retorno, então comando pelo
 controle físico não atualiza, e falha de IR pode deixar o estado mentindo.
 Remotes DIY (Gree especiais, fujitsu quarto etc.) não têm esses DPs.
+
+## Sincronizar o painel do app com comandos de botão aprendido (verificado em 2026-12-25)
+
+**Problema:** cenas que disparam `study_key` (botões aprendidos) emitem o IR
+mas o painel do remoto de biblioteca no app não atualiza — o painel fica
+"desligado" enquanto o ar roda, e qualquer comando de biblioteca depois
+"desfaz" o que o botão fez.
+
+**O que NÃO atualiza o painel (tudo testado no Ar quarto Felipe, gateway
+legado vfporw):** `dp.publish`/`dp.report` com DPs 101–105 (são só mirror —
+o painel lê um store interno `acStatus` do serviço de IR); `study_key` por
+publish direto (nem emite no gateway legado); DP201 `ir_send` com pulso
+aprendido (`key1:"1"+b64`) ou `compressPulse` customizado (`key1:"0"+...`)
+— emite fisicamente mas não atualiza o painel (a nuvem não decodifica o
+frame nem lê o nome da tecla); formato objeto `key1:{key,data}` não emite;
+`thing.m.device.dp.publish` igual ao `tuya.m`. Não existe endpoint de
+escrita de status (`infrared.ac.status.*`, `keydata.save/add/update/del`,
+`remote.status` — todos `API_WRONG`). `thing.m.device.action.async.publish`
+existe mas exige `actionCode` do Thing Model (send_ir/irIssueVii/dpIssue →
+"action code is not exist").
+
+**O que atualiza o painel:** execução de cena `irIssueVii` apontando para o
+remoto de biblioteca. Ação de biblioteca criada pelo app neste gateway usa:
+
+```json
+executorProperty: {"201":"{\"control\":\"send_ir\",\"head\":\"<exts.99999>\",\"key1\":\"0<compressPulse>\",\"type\":0,\"delay\":300}"}
+extraProperty:   {"devTypeId":"5","gwId":"<gw>","key":"M0_T19_S0"|"power_off","keyId":"ir_ac_self_def"|"<key>","remoteId":"10727","vender":"3"}
+```
+
+**A descoberta-chave — frame e estado são desacoplados:**
+
+- `key1` aceita `"1"+base64(pulso aprendido cru)` → emite **qualquer frame**
+  (botão aprendido inteiro, com swing/quiet — testado: F23 saiu com swing).
+- `extraProperty.key` = o nome de tecla de catálogo que define o estado
+  exibido (`M{modo}_T{temp}_S{fan}` ou `power_off`/`power_on`).
+- Resultado: ação de cena = frame rico emitido + painel correto, **1 frame,
+  1 beep, zero perda**. Migrado nas cenas "Ligar ar felipe" (M0_T19_S0),
+  "aleta gree" e "Teste de configuração" (power_on — botões de função sem
+  temperatura).
+
+**Como construir a ação migrada** (ver `metodos/decode-gree-frame.js`):
+pulso aprendido (`learn.get` → `compressPulse` hex = durações uint16 LE;
+header ~9000/4400; cada repetição = **67 bits** = bytes0–3 + 3 bits extras +
+bytes4–7) → `key1="1"+base64(hex)`. Estado declarado derivado do frame:
+byte0 bit0=power / bits1-3=modo / bit6=swing, byte1=temp-16, byte2=fan
+(0x20→S0, 0x40→S1, 0x60→S2). Botões de função (byte1=0, ex. Turbo, Led,
+aleta) → declarar `power_on` (não inventa temperatura).
+
+**Remoto "tipo ar" customizado (`data.bind`)** — investigação completa:
+- `devTypeId:5`+`productId` de AC + `type:1` (study) cria remoto que
+  **renderiza interface de ar** e cujos botões aprendidos emitem o pulso
+  completo pelo toque no app (com swing!). O painel **casa teclas pelo
+  `fname`**: nomes de catálogo botão-estilo (`high speed`, `wind
+  direction`) e grid (`power on`, `M0_T19_S0`) funcionam; sem catálogo
+  ligado, temperatura/power do painel ficam mortos.
+- `type:0` + `rid=<remoteId de catálogo real>` liga ao catálogo: painel
+  funciona mas emite **frames do catálogo** (teclas bound ficam invisíveis
+  — catálogo sempre vence). Se `rid` casa com remoteId já existente no
+  gateway, o bind **edita o remoto existente** (renomeou o "Ar quarto
+  Felipe" — revertido re-bindando com o nome certo e `keys:[]`).
+- Limites do remoto tipo-ar: Alexa reconhece mas "dispositivo não responde"
+  (resolve frame por catálogo, inexistente); `study_key` por publish/cena
+  não emite (produto AC não tem a tradução que o produto DIY tem neste
+  gateway); estado do painel não reflete toques.
+- Conclusão: para cenas, o formato DP201+key acima é a solução; o remoto
+  tipo-ar customizado é opção visual de painel mas não sincroniza estado.
+
+**Nota:** em gateways PCUIRN (modelo novo) o caminho de emissão é o publish
+sub-device `{1:send_ir,3:head,4:pulse}` — a mesma técnica de
+`extraProperty.key` provavelmente vale lá com `executorProperty {1,3,4,10,13}`.
+
+**Apagar um remoto/dispositivo:** `thing.m.device.reset` **v3.0**, postData
+`{devId, resetFactory:false}` → remove o sub-device de verdade (achado no
+jadx: `IDevModel.removeDevice` → `pqdppqd.bdpdqbp` → constante `pbpdpdp`;
+o booleano vem de `qbpppdb.pbpdbqp.pbpdbqp` = `"resetFactory"`).
+`thing.m.app.smart.local.device.remove` v1.0 `{deviceId}` existe mas só
+tira da lista local — o remoto continua no gateway.
+Apagar cena: `thing.m.linkage.rule.remove` v1.0 `{ruleId}` + `{gid}` na query.
