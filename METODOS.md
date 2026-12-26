@@ -254,3 +254,35 @@ o booleano vem de `qbpppdb.pbpdbqp.pbpdbqp` = `"resetFactory"`).
 `thing.m.app.smart.local.device.remove` v1.0 `{deviceId}` existe mas só
 tira da lista local — o remoto continua no gateway.
 Apagar cena: `thing.m.linkage.rule.remove` v1.0 `{ruleId}` + `{gid}` na query.
+
+## Cena por botão aprendido no gateway redondo (verificado em 2026-12-26)
+
+Para expor um botão aprendido (DIY) como cena — ex.: chamar pela Siri —
+no gateway redondo do Felipe (`vfporw46xvu4rvvm`, Controle quarto Felipe),
+o formato `study_key` da seção 4 **não emite** (cena executa com sucesso no
+histórico, mas o ar não apita). O formato que emite é o mesmo DP201 do
+envio direto, roteado pelo **remoto de biblioteca** do mesmo gateway:
+
+- Clonar o bean de uma cena simples existente (detail.find), apagar
+  `id`/`gmtCreate`/`gmtModified` para criar, ou editar a cena no lugar.
+- Ação única `irIssueVii` (sem `appPushTrigger` se não quiser notificação):
+  - `entityId` = devId do remoto de biblioteca (ex.: "Ar quarto Felipe"),
+    `entityName` = nome dele, `pid` = productId do gateway
+    (`qzktzhehinzsz2je` no Felipe), `deviceIds` = [entityId].
+  - `executorProperty: {"201": "<JSON send_ir>"}` onde o JSON é
+    `{"control":"send_ir","type":0,"delay":300,"head":"","key1":"1"+pulse64}`.
+    O servidor gzipa sozinho ao salvar (volta como `executorProperty.gzip`).
+  - `extraProperty: {devTypeId:"5", gwId:<gateway>, key:<nome do botão>,
+    keyId:"ir_ac_self_def", remoteId:<remoteId do catálogo, ex. "10727">,
+    vender:"3"}`, `actionDisplayNew: {ir_ac_self_def:[<nome>,""]}`.
+- **O pulso**: botão aprendido não tem campo `pulse`; o `learn.get` devolve
+  `compressPulse` (hex). O `pulse64` é
+  `Buffer.from(BigInt('0x'+compressPulse).toString(16).padStart(2,'0'),'hex').toString('base64')`
+  — é o que `getIrButtons()` em `lib/positivo-client.js` já entrega como
+  `btn.pulse64`. Gravar `key1:"1undefined"` (campo errado) salva e executa
+  sem erro, mas não emite nada — foi o erro de 2026-12-26.
+- Salvar com `thing.m.linkage.rule.save` v5.0 + `{gid}` na query, reler com
+  detail.find e conferir o payload, disparar com `rule.trigger` para testar.
+- Criadas assim em 2026-12-26, uma por botão do "Gree especiais", sem
+  notificação: cenas **V1f**, **V3f**, **V5f** e **Turbo F** (Casa Do Doutor
+  Henrique). V3f confirmada apitando pelo Gabriel no mesmo dia.
