@@ -91,7 +91,7 @@ app.get('/api/lock/status', async (req, res) => {
 
 app.post('/api/lock/unlock', async (req, res) => {
   try {
-    const timeoutMs = Math.min(Number(req.body?.timeout) * 1000 || 240000, 600000);
+    const timeoutMs = Math.max(5000, Math.min(Number(req.body?.timeout) * 1000 || 240000, 600000));
     const result = await service.unlockLock(timeoutMs);
     res.json({ success: true, ...result });
   } catch (err) {
@@ -123,7 +123,14 @@ app.get('/api/lock/members', async (req, res) => {
 app.get('/api/lock/passwords', async (req, res) => {
   try {
     const { type, status } = req.query;
-    res.json({ success: true, passwords: await service.getLockPasswords(type, status ? Number(status) : undefined) });
+    if (type !== undefined && !['once', 'multiple'].includes(type)) {
+      return res.status(400).json({ success: false, error: "type: 'once'|'multiple'" });
+    }
+    const st = status === undefined ? undefined : Number(status);
+    if (st !== undefined && !Number.isInteger(st)) {
+      return res.status(400).json({ success: false, error: 'status: inteiro 0-3' });
+    }
+    res.json({ success: true, passwords: await service.getLockPasswords(type, st) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -175,7 +182,9 @@ app.post('/api/scenes/run', async (req, res) => {
 
 app.get('/api/scenes/:ruleId/detail', async (req, res) => {
   try {
-    res.json({ success: true, scene: await service.getSceneDetail(Number(req.query.gid), req.params.ruleId) });
+    const gid = Number(req.query.gid);
+    if (!Number.isFinite(gid)) return res.status(400).json({ success: false, error: 'gid obrigatório na query' });
+    res.json({ success: true, scene: await service.getSceneDetail(gid, req.params.ruleId) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -281,7 +290,7 @@ app.get('/api/smart-devices', async (req, res) => {
 
 app.get('/api/smart-devices/:name/status', async (req, res) => {
   try {
-    const status = await service.getSmartDeviceStatus(decodeURIComponent(req.params.name));
+    const status = await service.getSmartDeviceStatus(req.params.name);
     res.json({ success: true, ...status });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -345,7 +354,9 @@ app.get('/api/vacuum/maps', async (req, res) => {
 
 app.post('/api/vacuum/maps/use', async (req, res) => {
   try {
-    res.json({ success: true, result: await service.vacuumSetMap(Number(req.body.id)) });
+    const id = Number(req.body?.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ success: false, error: 'id inteiro obrigatório' });
+    res.json({ success: true, result: await service.vacuumSetMap(id) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -370,7 +381,9 @@ app.post('/api/vacuum/rooms/rename', async (req, res) => {
 
 app.post('/api/vacuum/maps/delete', async (req, res) => {
   try {
-    res.json({ success: true, result: await service.vacuumDeleteMap(Number(req.body.id)) });
+    const id = Number(req.body?.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ success: false, error: 'id inteiro obrigatório' });
+    res.json({ success: true, result: await service.vacuumDeleteMap(id) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -553,7 +566,11 @@ app.post('/api/vacuum/action', async (req, res) => {
 app.post('/api/vacuum/set', async (req, res) => {
   try {
     const { prop, value } = req.body || {};
-    res.json({ success: true, result: await service.vacuumSet(prop, Number(value)) });
+    const v = Number(value);
+    if (!prop || !Number.isFinite(v)) {
+      return res.status(400).json({ success: false, error: 'prop e value numérico obrigatórios' });
+    }
+    res.json({ success: true, result: await service.vacuumSet(prop, v) });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -589,6 +606,11 @@ app.get('/api/local/status', async (req, res) => {
   }
 });
 
+// /api desconhecido -> 404 JSON (sem cair no HTML do SPA)
+app.use('/api/', (req, res) => {
+  res.status(404).json({ success: false, error: 'rota não encontrada' });
+});
+
 const frontendDist = path.join(__dirname, '../frontend/dist');
 app.use(express.static(frontendDist));
 app.get('*', (req, res, next) => {
@@ -596,6 +618,15 @@ app.get('*', (req, res, next) => {
   res.sendFile(path.join(frontendDist, 'index.html'), (err) => {
     if (err) next();
   });
+});
+
+// Erros do body-parser (JSON malformado etc.) respondem JSON, não HTML.
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, error: 'JSON inválido no body' });
+  }
+  res.status(err.status || 500).json({ success: false, error: err.message || 'erro interno' });
 });
 
 app.listen(PORT, () => {

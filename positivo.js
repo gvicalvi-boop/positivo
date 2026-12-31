@@ -147,6 +147,7 @@ async function api(action, postData, sid, extra = {}) {
     method: 'POST',
     headers: { 'User-Agent': 'TY-UA=APP/Android/1.1.6/SDK/null' },
     body: postJson ? new URLSearchParams({ postData: postJson }) : undefined,
+    signal: AbortSignal.timeout(30000),
   });
 
   const json = await res.json();
@@ -219,25 +220,59 @@ async function validateSession(sid) {
   }
 }
 
-async function getSession(options = {}) {
-  const quiet = options.quiet === true;
-  if (!FORCE_LOGIN) {
+// Cache em memória: a validação (tuya.m.location.list) só roda a cada TTL.
+// Sem isso cada request da API validava a sessão de novo — o loop de
+// auto-aprovação da fechadura batia na Tuya a cada 2s só pra validar.
+const MEM_SESSION_TTL_MS = 5 * 60 * 1000;
+const memSession = { sid: null, checkedAt: 0 };
+let sessionInFlight = null;
+
+// Invalida sessão (memória + arquivo) — usado quando uma chamada devolve
+// USER_SESSION_INVALID depois da validação inicial.
+function invalidateSession() {
+  memSession.sid = null;
+  memSession.checkedAt = 0;
+  clearSession();
+}
+
+async function resolveSession(quiet, force) {
+  if (!FORCE_LOGIN && !force) {
+    if (memSession.sid && Date.now() - memSession.checkedAt < MEM_SESSION_TTL_MS) {
+      return memSession.sid;
+    }
     const cached = loadSession();
     if (cached) {
       const ok = await validateSession(cached.sid);
       if (ok) {
+        memSession.sid = cached.sid;
+        memSession.checkedAt = Date.now();
         if (!quiet) console.log(`♻️  Sessão em cache (${cached.savedAt})\n`);
         return cached.sid;
       }
       if (!quiet) console.log('⚠️  Sessão expirada — fazendo login de novo...\n');
-      clearSession();
+      invalidateSession();
     }
   }
 
   const { sid, uid } = await login();
   saveSession({ sid, uid });
+  memSession.sid = sid;
+  memSession.checkedAt = Date.now();
   if (!quiet) console.log('✅ Login OK (sessão salva em storage/session.json)\n');
   return sid;
+}
+
+async function getSession(options = {}) {
+  const quiet = options.quiet === true;
+  const force = options.force === true;
+  // Dedupe: requests concorrentes dividem o mesmo login. Dois logins
+  // simultâneos com o mesmo deviceId derrubam a sessão um do outro.
+  if (!force && sessionInFlight) return sessionInFlight;
+  const p = resolveSession(quiet, force).finally(() => {
+    if (sessionInFlight === p) sessionInFlight = null;
+  });
+  if (!force) sessionInFlight = p;
+  return p;
 }
 
 async function main() {
@@ -313,4 +348,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { getSession, api, loadSession, clearSession };
+module.exports = { getSession, api, loadSession, clearSession, invalidateSession };

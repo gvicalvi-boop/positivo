@@ -37,11 +37,8 @@ tool('tv_channel_down', 'Canal −', {}, () => service.sendTv('channel_down'));
 tool('tv_ok', 'Botão OK da TV', {}, () => service.sendTv('ok'));
 tool('tv_menu', 'Menu da TV', {}, () => service.sendTv('menu'));
 
-const AC_REMOTES = [
-  'Ar Condicionado sala', 'Ar Condicionado quarto', 'Ar Condicionado suíte master',
-  'Ar Condicionado escritório', 'Ar-condicionado Lívia',
-  'Fujitsu sala', 'fujitsu quarto', 'Fujitsu Livia', 'gree',
-];
+// Mesma lista do catálogo (lib/commands.js) — fonte única, sem divergência.
+const AC_REMOTES = catalog.ac.remotes;
 
 tool(
   'tv_send',

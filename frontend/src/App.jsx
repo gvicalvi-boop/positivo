@@ -4,7 +4,8 @@ const API = import.meta.env.VITE_API_URL || '';
 
 async function api(path, options) {
   const res = await fetch(`${API}${path}`, options);
-  const json = await res.json();
+  const json = await res.json().catch(() => null);
+  if (!json) throw new Error(`HTTP ${res.status} — resposta não-JSON`);
   if (!json.success && json.ok !== true) throw new Error(json.error || 'Erro na API');
   return json;
 }
